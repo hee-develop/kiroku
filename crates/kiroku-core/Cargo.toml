@@ -1,0 +1,28 @@
+[package]
+name = "kiroku-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "kiroku 코어: 저장, 오디오, 커넥터 실행, 처리 진행, 결합, 수정, 색인, 내보내기"
+
+[features]
+default = []
+testing = []
+
+[dependencies]
+kiroku-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+ulid.workspace = true
+rusqlite.workspace = true
+notify.workspace = true
+symphonia.workspace = true
+hound.workspace = true
+flacenc.workspace = true
+trash.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kiroku-core = { path = ".", features = ["testing"] }
+tempfile.workspace = true
