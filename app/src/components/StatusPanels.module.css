@@ -1,0 +1,22 @@
+.panelWrap { flex: 1; overflow: auto; padding: 28px 20px; }
+.panel { max-width: 520px; margin: 0 auto; border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; background: var(--bg-list); }
+.danger { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+.panel h3 { margin: 0 0 6px; font-size: 15px; }
+.panel p { margin: 0 0 12px; color: var(--text-2); line-height: 1.55; word-break: keep-all; }
+.steps { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.step { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 10px; row-gap: 5px; align-items: center; }
+.mark { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.done { background: var(--ok); border-color: var(--ok); }
+.failed { background: var(--danger); border-color: var(--danger); }
+.running { border-color: var(--accent); border-top-color: transparent; animation: spin 0.9s linear infinite; }
+.skipped { border-style: dotted; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.name { font-weight: 600; }
+.state { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); transition: width 200ms; }
+.error { grid-column: 2 / 4; margin: 0 !important; color: var(--danger) !important; font-size: 12.5px; }
+.banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 20px; background: var(--accent-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.bannerDanger { background: var(--danger-soft); }
+.banner > span { flex: 1; min-width: 200px; }
+.bannerWarn { background: var(--warn-soft); }

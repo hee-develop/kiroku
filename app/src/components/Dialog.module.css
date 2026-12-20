@@ -1,0 +1,5 @@
+.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.38); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.dialog { max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); }
+.title { margin: 0; padding: 18px 20px 6px; font-size: 16px; font-weight: 650; }
+.body { padding: 6px 20px 16px; overflow: auto; color: var(--text); line-height: 1.55; }
+.footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }

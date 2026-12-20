@@ -1,0 +1,15 @@
+.header { padding: 14px 20px 10px; border-bottom: 1px solid var(--border); }
+.top { display: flex; align-items: center; gap: 8px; }
+.title { flex: 1; min-width: 0; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+.titleBtn { max-width: 100%; border: 0; background: none; padding: 1px 6px; margin-left: -6px; border-radius: 6px; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.titleBtn:hover { background: var(--bg-hover); }
+.untitled { color: var(--text-2); font-weight: 600; }
+.titleInput { flex: 1; font-size: 17px; font-weight: 700; height: 32px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.project { height: 24px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-raised); padding: 0 6px; max-width: 160px; }
+.status { font-weight: 600; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; }
+.ready { background: var(--ok-soft); color: var(--ok); }
+.processing { background: var(--accent-soft); color: var(--accent); }
+.recording, .failed, .unreadable { background: var(--danger-soft); color: var(--danger); }
+.warn { margin: 0; padding: 9px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+@media (max-width: 1100px) { .header { padding: 10px 14px 8px; } }

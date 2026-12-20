@@ -1,0 +1,5 @@
+.wrap { position: relative; width: 100%; user-select: none; }
+.playable { cursor: pointer; }
+.canvas { position: absolute; left: 0; top: 0; display: block; }
+.clip { position: absolute; left: 0; top: 0; overflow: hidden; width: 0; pointer-events: none; }
+.head { position: absolute; top: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; border-radius: 1px; }

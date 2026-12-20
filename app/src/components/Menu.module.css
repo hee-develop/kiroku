@@ -1,0 +1,7 @@
+.menu { padding: 4px; display: flex; flex-direction: column; }
+.item { text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 6px; width: 100%; }
+.item:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); }
+.item:disabled { opacity: 0.4; }
+.danger { color: var(--danger); }
+.danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+.sep { height: 1px; background: var(--border); margin: 4px 6px; }

@@ -1,0 +1,29 @@
+.list { display: flex; flex-direction: column; min-width: 0; background: var(--bg-list); border-right: 1px solid var(--border); overflow: hidden; }
+.range { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.rangeField { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; color: var(--text-3); font-size: 11px; }
+.rangeField .input { width: 100%; min-width: 0; padding: 0 3px 0 5px; font-size: 12px; }
+.scroll { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+.group { padding-top: 10px; }
+.groupLabel { margin: 0; padding: 4px 14px; font-size: 11px; font-weight: 650; color: var(--text-3); position: sticky; top: 0; background: var(--bg-list); z-index: 1; }
+.group ul { list-style: none; margin: 0; padding: 0 6px; }
+.row { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 8px 9px; border-radius: 8px; margin-bottom: 1px; }
+.row:hover { background: var(--bg-hover); }
+.selected, .selected:hover { background: var(--bg-selected); }
+.line1 { display: flex; align-items: center; gap: 8px; }
+.title { flex: 1; min-width: 0; font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.untitled { font-weight: 500; color: var(--text-2); }
+.line2 { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 2px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-3); display: inline-flex; align-items: center; gap: 3px; }
+.speakers { margin-top: 2px; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+.rec { background: var(--danger-soft); color: var(--rec); }
+.proc { background: var(--accent-soft); color: var(--accent); }
+.bad { background: var(--danger-soft); color: var(--danger); }
+.reviewed { color: var(--ok); display: inline-flex; }
+.bar { height: 3px; border-radius: 2px; background: var(--border); margin-top: 6px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); }
+.empty { padding: 48px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.emptyTitle { margin: 0; font-size: 14px; font-weight: 600; }
+.emptyBody { margin: 0 0 8px; color: var(--text-2); }
+.note { padding: 16px; color: var(--danger); }
+.warn { background: var(--warn-soft); color: var(--warn); }
