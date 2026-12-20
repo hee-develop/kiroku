@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.DS_Store
+*.log
+.venv/
+__pycache__/
+/app/src-tauri/gen/
+.local/
