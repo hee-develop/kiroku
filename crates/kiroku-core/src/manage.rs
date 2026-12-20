@@ -118,7 +118,7 @@ impl Kiroku {
     fn trash_item(&self, path: &Path) -> Result<()> {
         match &self.paths.trash_dir {
             Some(trash) => {
-                std::fs::create_dir_all(trash).ctx("휴지통 폴더를 만들지 못했다", trash)?;
+                std::fs::create_dir_all(trash).ctx("휴지통 폴더를 만들지 못했습니다", trash)?;
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -128,11 +128,11 @@ impl Kiroku {
                     dest = trash.join(format!("{name}.{}", ulid::Ulid::new()));
                 }
                 if std::fs::rename(path, &dest).is_err() {
-                    copy_recursive(path, &dest).ctx("휴지통으로 복사하지 못했다", path)?;
+                    copy_recursive(path, &dest).ctx("휴지통으로 복사하지 못했습니다", path)?;
                     if path.is_dir() {
-                        std::fs::remove_dir_all(path).ctx("원본을 지우지 못했다", path)?;
+                        std::fs::remove_dir_all(path).ctx("원본을 삭제하지 못했습니다", path)?;
                     } else {
-                        std::fs::remove_file(path).ctx("원본을 지우지 못했다", path)?;
+                        std::fs::remove_file(path).ctx("원본을 삭제하지 못했습니다", path)?;
                     }
                 }
                 Ok(())
@@ -162,7 +162,7 @@ impl Kiroku {
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => {
                     return Err(Error::io(
-                        format!("회의 폴더를 만들지 못했다({})", dir.display()),
+                        format!("회의 폴더를 만들지 못했습니다({})", dir.display()),
                         e,
                     ))
                 }
@@ -179,7 +179,7 @@ impl Kiroku {
         let dir = self.make_meeting_dir(req.project.as_deref(), &started_at, &req.title)?;
         let result = (|| -> Result<NewMeeting> {
             let audio_dir = dir.join(AUDIO_DIR);
-            std::fs::create_dir_all(&audio_dir).ctx("폴더를 만들지 못했다", &audio_dir)?;
+            std::fs::create_dir_all(&audio_dir).ctx("폴더를 만들지 못했습니다", &audio_dir)?;
             let mut m = Meeting::new(
                 &req.title,
                 if language.is_empty() {
@@ -227,7 +227,7 @@ impl Kiroku {
         self.require_meeting_dir(dir)?;
         let meeting = self.store.read_meeting(dir)?;
         if meeting.ended_at.is_some() {
-            return Err(Error::InvalidState("이미 녹음이 끝난 회의다".into()));
+            return Err(Error::InvalidState("이미 녹음이 종료된 회의입니다".into()));
         }
         let mut tracks = meeting.tracks.clone();
         if tracks.is_empty() {
@@ -255,17 +255,17 @@ impl Kiroku {
                 if written.frames != info.frames {
                     let _ = std::fs::remove_file(&flac);
                     return Err(Error::Audio(format!(
-                        "FLAC으로 바꾼 길이가 원본과 다르다({} / {})",
+                        "FLAC으로 변환한 길이가 원본과 다릅니다({} / {})",
                         written.frames, info.frames
                     )));
                 }
-                std::fs::remove_file(&wav).ctx("녹음 WAV를 지우지 못했다", &wav)?;
+                std::fs::remove_file(&wav).ctx("녹음 WAV 파일을 삭제하지 못했습니다", &wav)?;
                 info
             } else if flac.is_file() {
                 audio::audio_info(&flac)?
             } else {
                 return Err(Error::NotFound(format!(
-                    "녹음 파일이 없다: {}",
+                    "녹음 파일이 없습니다: {}",
                     wav.display()
                 )));
             };
@@ -362,7 +362,7 @@ impl Kiroku {
             None => {
                 let mtime = std::fs::metadata(src)
                     .and_then(|m| m.modified())
-                    .ctx("파일 정보를 읽지 못했다", src)?;
+                    .ctx("파일 정보를 읽지 못했습니다", src)?;
                 let mtime: chrono::DateTime<chrono::Local> = mtime.into();
                 mtime.fixed_offset() - secs(info.duration_sec)
             }
@@ -381,10 +381,10 @@ impl Kiroku {
             let dest = dir.join(AUDIO_DIR).join("mic.flac");
             if info.container == audio::Container::Flac {
                 std::fs::create_dir_all(dest.parent().expect("부모"))
-                    .ctx("폴더를 만들지 못했다", &dir)?;
+                    .ctx("폴더를 만들지 못했습니다", &dir)?;
                 let tmp = fsutil::tmp_sibling(&dest);
-                std::fs::copy(src, &tmp).ctx("파일을 복사하지 못했다", src)?;
-                std::fs::rename(&tmp, &dest).ctx("파일 이름을 바꾸지 못했다", &dest)?;
+                std::fs::copy(src, &tmp).ctx("파일을 복사하지 못했습니다", src)?;
+                std::fs::rename(&tmp, &dest).ctx("파일 이름을 바꾸지 못했습니다", &dest)?;
             } else {
                 audio::flac_from_audio(src, &dest)?;
             }
@@ -455,7 +455,7 @@ impl Kiroku {
             let new_dir = project_dir.join(name);
             self.store.write_meeting(dir, &meeting)?;
             if new_dir != dir {
-                std::fs::rename(dir, &new_dir).ctx("회의 폴더를 옮기지 못했다", dir)?;
+                std::fs::rename(dir, &new_dir).ctx("회의 폴더를 옮기지 못했습니다", dir)?;
             }
             new_dir
         };
@@ -476,11 +476,11 @@ impl Kiroku {
         let meeting = self.store.read_meeting(dir)?;
         if meeting.ended_at.is_none() {
             return Err(Error::InvalidState(
-                "녹음 중인 회의의 음원은 지울 수 없다".into(),
+                "녹음 중인 회의의 음원은 삭제할 수 없습니다".into(),
             ));
         }
         if meeting.audio.state == AudioStateKind::Deleted {
-            return Err(Error::InvalidState("음원이 이미 지워졌다".into()));
+            return Err(Error::InvalidState("음원이 이미 삭제되었습니다".into()));
         }
         let audio_dir = dir.join(AUDIO_DIR);
         let files: Vec<PathBuf> = std::fs::read_dir(&audio_dir)
@@ -614,7 +614,7 @@ impl Kiroku {
         self.apply_edit(dir, |t| {
             if t.speaker(speaker_id).is_none() {
                 return Err(Error::NotFound(format!(
-                    "화자를 찾을 수 없다: {speaker_id}"
+                    "화자를 찾을 수 없습니다: {speaker_id}"
                 )));
             }
             let person = if name.is_empty() {
@@ -655,7 +655,7 @@ impl Kiroku {
     pub fn export(&self, dir: &Path, format: ExportFormat) -> Result<String> {
         let view = self.meeting_view(dir)?;
         let transcript = view.transcript.ok_or_else(|| {
-            Error::InvalidState("아직 회의록이 없다(처리가 끝나지 않았다)".into())
+            Error::InvalidState("아직 회의록이 없습니다(처리가 완료되지 않았습니다)".into())
         })?;
         let folder = dir
             .file_name()
@@ -754,12 +754,12 @@ impl Kiroku {
     ) -> Result<String> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(Error::InvalidInput("화자 이름이 비어 있다".into()));
+            return Err(Error::InvalidInput("화자 이름이 비어 있습니다".into()));
         }
         self.apply_edit(dir, |t| {
             if t.utterance(utterance_id).is_none() {
                 return Err(Error::NotFound(format!(
-                    "발화를 찾을 수 없다: {utterance_id}"
+                    "발화를 찾을 수 없습니다: {utterance_id}"
                 )));
             }
             let person = self.store.person_for_name(name)?;

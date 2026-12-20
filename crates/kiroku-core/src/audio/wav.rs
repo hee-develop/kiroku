@@ -28,25 +28,25 @@ fn looks_like_chunk_id(id: &[u8; 4]) -> bool {
 
 impl WavReader {
     pub(super) fn open(path: &Path) -> Result<WavReader> {
-        let bad = |m: &str| Error::Audio(format!("WAV를 읽지 못했다({}): {m}", path.display()));
+        let bad = |m: &str| Error::Audio(format!("WAV를 읽지 못했습니다({}): {m}", path.display()));
         let file = File::open(path)
-            .map_err(|e| Error::io(format!("오디오 파일을 열지 못했다({})", path.display()), e))?;
+            .map_err(|e| Error::io(format!("오디오 파일을 열지 못했습니다({})", path.display()), e))?;
         let file_len = file
             .metadata()
-            .map_err(|e| Error::io(format!("파일 정보를 읽지 못했다({})", path.display()), e))?
+            .map_err(|e| Error::io(format!("파일 정보를 읽지 못했습니다({})", path.display()), e))?
             .len();
         let mut r = BufReader::new(file);
         let mut head = [0u8; 12];
-        r.read_exact(&mut head).map_err(|_| bad("머리가 짧다"))?;
+        r.read_exact(&mut head).map_err(|_| bad("헤더가 손상되었습니다(크기 부족)"))?;
         if &head[8..12] != b"WAVE" {
-            return Err(bad("WAVE 표지가 없다"));
+            return Err(bad("WAVE 시그니처가 없습니다"));
         }
         let mut pos: u64 = 12;
         let mut fmt_chunk: Option<Vec<u8>> = None;
         let (data_start, declared) = loop {
             let mut ch = [0u8; 8];
             if r.read_exact(&mut ch).is_err() {
-                return Err(bad("data 청크가 없다"));
+                return Err(bad("data 청크가 없습니다"));
             }
             pos += 8;
             let id: [u8; 4] = ch[0..4].try_into().unwrap();
@@ -57,26 +57,26 @@ impl WavReader {
             let padded = size + (size & 1);
             if &id == b"fmt " {
                 if size > 1024 {
-                    return Err(bad("fmt 청크가 너무 크다"));
+                    return Err(bad("fmt 청크가 너무 큽니다"));
                 }
                 let mut buf = vec![0u8; size as usize];
-                r.read_exact(&mut buf).map_err(|_| bad("fmt 청크가 짧다"))?;
+                r.read_exact(&mut buf).map_err(|_| bad("fmt 청크가 손상되었습니다(크기 부족)"))?;
                 if size & 1 == 1 {
-                    r.seek_relative(1).map_err(|_| bad("fmt 청크가 짧다"))?;
+                    r.seek_relative(1).map_err(|_| bad("fmt 청크가 손상되었습니다(크기 부족)"))?;
                 }
                 fmt_chunk = Some(buf);
             } else {
                 if pos + padded > file_len {
-                    return Err(bad("data 청크가 없다"));
+                    return Err(bad("data 청크가 없습니다"));
                 }
                 r.seek_relative(padded as i64)
-                    .map_err(|_| bad("청크를 건너뛰지 못했다"))?;
+                    .map_err(|_| bad("청크를 건너뛰지 못했습니다"))?;
             }
             pos += padded;
         };
-        let fmt = fmt_chunk.ok_or_else(|| bad("fmt 청크가 없다"))?;
+        let fmt = fmt_chunk.ok_or_else(|| bad("fmt 청크가 없습니다"))?;
         if fmt.len() < 16 {
-            return Err(bad("fmt 청크가 짧다"));
+            return Err(bad("fmt 청크가 손상되었습니다(크기 부족)"));
         }
         let mut tag = u16::from_le_bytes([fmt[0], fmt[1]]);
         let channels = u16::from_le_bytes([fmt[2], fmt[3]]);
@@ -92,12 +92,12 @@ impl WavReader {
             _ => return Err(bad(&format!("지원하지 않는 형식(태그 {tag}, {bits}비트)"))),
         };
         if channels == 0 || sample_rate == 0 {
-            return Err(bad("채널 수나 샘플레이트가 0이다"));
+            return Err(bad("채널 수 또는 샘플레이트가 0입니다"));
         }
         let bytes_per_sample = usize::from(bits / 8);
         let frame_bytes = bytes_per_sample * usize::from(channels);
         if block_align != frame_bytes {
-            return Err(bad("block_align이 맞지 않는다"));
+            return Err(bad("block_align 값이 올바르지 않습니다"));
         }
 
         let remaining = file_len.saturating_sub(data_start);
@@ -119,7 +119,7 @@ impl WavReader {
             }
         }
         r.seek(SeekFrom::Start(data_start))
-            .map_err(|_| bad("되감지 못했다"))?;
+            .map_err(|_| bad("파일 위치를 되돌리지 못했습니다"))?;
         let frames = data_len / frame_bytes as u64;
         Ok(WavReader {
             file: r,
@@ -157,7 +157,7 @@ impl WavReader {
                 Ok(0) => break,
                 Ok(n) => got += n,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => return Err(Error::io("WAV를 읽지 못했다", e)),
+                Err(e) => return Err(Error::io("WAV를 읽지 못했습니다", e)),
             }
         }
         let frame_bytes = ch * self.bytes_per_sample;

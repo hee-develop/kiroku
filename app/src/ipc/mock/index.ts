@@ -110,8 +110,8 @@ export function createMockApi(options: MockOptions = {}): MockApi {
 
   const applyOp = (id: string, op: (t: Transcript) => OpResult): Transcript => {
     const m = getMeeting(id);
-    if (m.summary.status === "unreadable") fail("unreadable", "읽을 수 없는 회의는 고칠 수 없습니다.");
-    if (m.provisional || !m.transcript) fail("provisional", "화자 구분이 끝나기 전에는 고칠 수 없습니다.");
+    if (m.summary.status === "unreadable") fail("unreadable", "읽을 수 없는 회의는 수정할 수 없습니다.");
+    if (m.provisional || !m.transcript) fail("provisional", "화자 구분이 완료되기 전에는 수정할 수 없습니다.");
     const result = op(m.transcript);
     if (result.corrections.length === 0) return m.transcript;
     m.transcript = result.transcript;
@@ -227,7 +227,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     }
     for (const key of keys) {
       for (let k = 0; k <= INSTALL_TICKS; k++) {
-        emit("connector-install", { name, key, fraction: k / INSTALL_TICKS, message: "내려받는 중", done: false, error: null });
+        emit("connector-install", { name, key, fraction: k / INSTALL_TICKS, message: "다운로드 중", done: false, error: null });
         await sleep(latencyMs === 0 ? 0 : 220);
       }
       connectors = connectors.map((c) =>
@@ -238,7 +238,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
               items: c.items.map((i) => (i.key === key ? { ...i, ok: true, detail: "설치되었습니다", installable: false } : i)),
             },
       );
-      emit("connector-install", { name, key, fraction: 1, message: "설치했습니다", done: true, error: null });
+      emit("connector-install", { name, key, fraction: 1, message: "설치 완료", done: true, error: null });
     }
     connectors = connectors.map((c) =>
       c.name === name && c.items.every((i) => i.ok) ? { ...c, ready: true, error: null, model_id: "speaker-embedding-v1" } : c,
@@ -345,7 +345,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
       await wait();
       const trimmed = name.trim();
       if (trimmed === "") fail("invalid_input", "프로젝트 이름을 입력해 주세요.");
-      if (projects.includes(trimmed)) fail("already_exists", "이미 있는 프로젝트입니다.");
+      if (projects.includes(trimmed)) fail("already_exists", "이미 존재하는 프로젝트입니다.");
       projects.push(trimmed);
       emit("meetings-changed", null);
       return { name: trimmed, meeting_count: 0 };
@@ -382,7 +382,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     async setMeetingInfo(id, info) {
       await wait();
       const m = getMeeting(id);
-      if (m.summary.status === "unreadable") fail("unreadable", "읽을 수 없는 회의는 고칠 수 없습니다.");
+      if (m.summary.status === "unreadable") fail("unreadable", "읽을 수 없는 회의는 수정할 수 없습니다.");
       const title = info.title !== undefined ? info.title.trim() : m.summary.title;
       let project = m.summary.project;
       if (info.project !== undefined) {
@@ -409,7 +409,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
         fail("invalid_state", "지금은 다시 처리할 수 없습니다.");
       }
       if (m.summary.audio_state === "deleted" && (fromStep ?? "merge") !== "merge") {
-        fail("audio_deleted", "음원을 지운 회의는 결합 단계만 다시 처리할 수 있습니다.");
+        fail("audio_deleted", "음원이 삭제된 회의는 회의록 생성 단계만 다시 처리할 수 있습니다.");
       }
       void runProcessing(id, fromStep);
       return m.summary;
@@ -494,7 +494,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     async deleteAudio(id) {
       await wait();
       const m = getMeeting(id);
-      if (m.summary.audio_state === "deleted") fail("invalid_state", "이미 음원을 지운 회의입니다.");
+      if (m.summary.audio_state === "deleted") fail("invalid_state", "이미 음원이 삭제된 회의입니다.");
       m.summary = { ...m.summary, audio_state: "deleted" };
       touch(m);
       emit("meetings-changed", null);
@@ -538,7 +538,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     },
     async pickFolder(current) {
       if (typeof window === "undefined") return null;
-      return window.prompt("저장 위치로 쓸 폴더의 경로 (모의 구현)", current);
+      return window.prompt("저장 위치로 사용할 폴더 경로 (모의 구현)", current);
     },
   };
   return api;

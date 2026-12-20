@@ -33,7 +33,7 @@ export function UtteranceEditor({ initial, onSave, onSplit, onClose }: Props) {
   const commit = async () => {
     const value = ref.current!.value.trim();
     if (value === "") {
-      toast.error({ code: "invalid_input", message: "문장을 비울 수 없습니다." });
+      toast.error({ code: "invalid_input", message: S.transcript.emptyInput });
       done.current = false;
       ref.current?.focus();
       return;
@@ -75,7 +75,7 @@ export function UtteranceEditor({ initial, onSave, onSplit, onClose }: Props) {
         className={styles.editor}
         defaultValue={initial}
         rows={1}
-        aria-label="문장 고치기"
+        aria-label={S.transcript.editLabel}
         data-testid="utterance-editor"
         onInput={fit}
         onKeyDown={(e) => {

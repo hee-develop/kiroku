@@ -60,7 +60,7 @@ fn run_capture(path: &Path, arg: &str) -> Result<String, String> {
         .arg(arg)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("{} 를 실행할 수 없다: {e}", path.display()))?;
+        .map_err(|e| format!("실행 파일을 실행할 수 없습니다({}): {e}", path.display()))?;
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     text.push('\n');
     text.push_str(&String::from_utf8_lossy(&output.stderr));

@@ -59,7 +59,7 @@ fn write_loop(
                 for s in frame {
                     if failure.is_none() {
                         if let Err(e) = writer.write_sample(to_i16(*s)) {
-                            failure = Some(format!("녹음 파일에 쓰지 못했습니다: {e}"));
+                            failure = Some(format!("녹음 파일에 기록하지 못했습니다: {e}"));
                         }
                     }
                     sum_sq += f64::from(*s) * f64::from(*s);
@@ -76,7 +76,7 @@ fn write_loop(
         }
         if failure.is_none() && last_flush.elapsed() >= FLUSH_EVERY {
             if let Err(e) = writer.flush() {
-                failure = Some(format!("녹음 파일을 디스크에 내려 쓰지 못했습니다: {e}"));
+                failure = Some(format!("녹음 파일을 디스크에 저장하지 못했습니다: {e}"));
             }
             last_flush = Instant::now();
         }
@@ -135,7 +135,7 @@ impl Recorder {
             .take()
             .ok_or_else(|| "녹음 스레드가 없습니다.".to_string())?
             .join()
-            .map_err(|_| "녹음 스레드가 비정상으로 끝났습니다.".to_string())??;
+            .map_err(|_| "녹음 스레드가 비정상적으로 종료되었습니다.".to_string())??;
         Ok(RecordingStats { frames, duration_sec: frames as f64 / f64::from(self.format.sample_rate.max(1)) })
     }
 }

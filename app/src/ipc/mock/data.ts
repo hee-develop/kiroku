@@ -246,7 +246,7 @@ function connectors(): ConnectorStatus[] {
         { key: "runtime", label: "실행 파일", ok: true, detail: "설치되어 있습니다", installable: false, size_bytes: null, source: null },
         {
           key: "embedding_model",
-          label: "목소리 특징 모델",
+          label: "화자 특징 모델",
           ok: false,
           detail: "모델 파일이 없습니다",
           installable: true,
@@ -263,7 +263,7 @@ function connectors(): ConnectorStatus[] {
           source: "https://models.example.com/speaker-embedding-labels.json",
         },
       ],
-      error: "모델이 없어 목소리 특징을 만들 수 없습니다.",
+      error: "모델이 없어 화자 특징을 추출할 수 없습니다.",
     },
   ];
 }
@@ -366,7 +366,7 @@ export function buildSeed(scenario: "default" | "empty"): Seed {
       startedAt: "2026-12-01T10:00:00+09:00",
       durationSec: null,
       status: "unreadable",
-      error: "meeting.json 의 형식이 올바르지 않습니다. (4번째 줄: 쉼표가 빠져 있습니다)",
+      error: "meeting.json의 형식이 올바르지 않습니다. (4번째 줄: 쉼표가 빠져 있습니다)",
     }),
     makeMeeting({
       id: "mock-compressed",

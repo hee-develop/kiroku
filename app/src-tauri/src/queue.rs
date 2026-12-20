@@ -42,7 +42,7 @@ impl ProcessingQueue {
         std::thread::Builder::new()
             .name("kiroku-queue".into())
             .spawn(move || work(&worker, &rx))
-            .expect("처리 스레드를 시작하지 못했다");
+            .expect("처리 스레드를 시작하지 못했습니다");
         ProcessingQueue { shared, tx }
     }
 

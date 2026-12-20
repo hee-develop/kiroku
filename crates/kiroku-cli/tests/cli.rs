@@ -157,14 +157,14 @@ fn end_to_end_with_fake_connectors() {
     assert_eq!(json[0]["display_title"], "주간 회의");
     assert!(env
         .ok(&["list", "--project", "없음"])
-        .contains("회의가 없다"));
+        .contains("회의가 없습니다"));
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     assert!(env
         .ok(&["list", "--from", &today, "--to", &today])
         .contains("주간 회의"));
     assert!(env
         .ok(&["list", "--to", "2000-01-01"])
-        .contains("회의가 없다"));
+        .contains("회의가 없습니다"));
     env.fail(&["list", "--from", "어제"]);
 
     let show = env.ok(&["show", dir.to_str().unwrap()]);
@@ -300,7 +300,7 @@ fn end_to_end_with_fake_connectors() {
         .join(dir.file_name().unwrap())
         .join("meeting.json")
         .is_file());
-    assert!(env.ok(&["list"]).contains("회의가 없다"));
+    assert!(env.ok(&["list"]).contains("회의가 없습니다"));
     env.fail(&["show", d]);
 }
 
@@ -376,10 +376,10 @@ fn connectors_check_reports_not_ready_and_install_fixes_it() {
         "{out}"
     );
     let out = env.ok(&["connectors", "install", "fake-tr"]);
-    assert!(out.contains("설치했다: model"), "{out}");
+    assert!(out.contains("설치했습니다: model"), "{out}");
     assert!(env.ok(&["connectors", "check"]).contains("준비됨"));
     assert!(env
         .ok(&["connectors", "install", "fake-tr"])
-        .contains("설치할 항목이 없다"));
+        .contains("설치할 항목이 없습니다"));
     env.fail(&["connectors", "install", "없는커넥터", "--key", "x"]);
 }

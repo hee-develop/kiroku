@@ -1,6 +1,6 @@
 # 본체 동작 명세
 
-마지막으로 고친 날: 2026-12-18
+최종 수정일: 2026-12-18
 
 본체의 Rust 코어가 하는 일을 정한다. 파일 형식은 `storage.md`, 커넥터와의 통신은 `connector-protocol.md`를 따른다. 화면과 녹음은 `app.md`가 다룬다.
 
@@ -21,10 +21,10 @@
 | 기능 | 동작 |
 |---|---|
 | 정보 읽기 | 파일의 샘플레이트, 채널 수, 비트 깊이, 길이를 읽는다. FLAC과 WAV를 지원한다 |
-| 커넥터용 변환 | 원본을 커넥터가 선언한 형식(샘플레이트, 채널 수, 16비트 PCM WAV)으로 바꿔 `임시 변환 폴더/<회의 id>/<트랙>.<샘플레이트>.<채널 수>ch.wav`에 쓴다. 채널을 줄일 때는 평균을 낸다. 같은 형식을 원하는 커넥터들은 한 파일을 함께 쓴다. 회의의 처리가 끝나면 지운다 |
+| 커넥터용 변환 | 원본을 커넥터가 선언한 형식(샘플레이트, 채널 수, 16비트 PCM WAV)으로 바꿔 `임시 변환 폴더/<회의 id>/<트랙>.<샘플레이트>.<채널 수>ch.wav`에 쓴다. 채널을 줄일 때는 평균값을 사용한다. 같은 형식을 원하는 커넥터들은 한 파일을 함께 쓴다. 회의의 처리가 끝나면 삭제한다 |
 | 파형 요약 | `storage.md` 7장의 형식으로 만든다 |
-| FLAC으로 바꾸기 | WAV를 같은 샘플레이트, 채널 수, 비트 깊이의 FLAC으로 바꾼다. 부동소수점 WAV는 24비트로 바꾼다 |
-| 끊긴 WAV 살리기 | 머리의 길이 정보가 맞지 않는 WAV를 실제 파일 크기에 맞춰 읽는다 |
+| FLAC으로 바꾸기 | WAV를 같은 샘플레이트, 채널 수, 비트 깊이의 FLAC으로 변환한다. 부동소수점 WAV는 24비트로 변환한다 |
+| 끊긴 WAV 복구 | 헤더의 길이 정보가 맞지 않는 WAV를 실제 파일 크기에 맞춰 읽는다 |
 
 1시간짜리 파일을 다뤄도 전체를 메모리에 올리지 않도록 조각 단위로 읽고 쓴다.
 
@@ -32,7 +32,7 @@
 
 - 커넥터 폴더는 `~/Library/Application Support/kiroku/connectors/<이름>/`에서 찾는다. 환경 변수 `KIROKU_CONNECTORS_DIR`가 있으면 그 폴더 아래에서 찾는다.
 - `connector-protocol.md`의 순서대로 띄우고, `hello`를 확인하고, 요청을 보내고, 응답을 읽는다. `hello`가 10초 안에 오지 않거나 규약 버전이 다르면 실패다.
-- 표준 오류는 `~/Library/Application Support/kiroku/logs/connector-<이름>.log`에 붙여 쓴다.
+- 표준 오류는 `~/Library/Application Support/kiroku/logs/connector-<이름>.log`에 덧붙여 기록한다.
 - 제한 시간, 자동 재시도, 결과 파일 검사는 `connector-protocol.md` 5장을 따른다.
 - `check`와 `install`도 코어의 함수로 제공한다. `install`의 진행은 콜백으로 알린다.
 
@@ -50,25 +50,25 @@ diarization ───┤
 - `transcription`과 `diarization`은 서로 기다리지 않고 함께 돌린다.
 - `embedding`은 `diarization`이 `done`일 때 돌린다. 아니면 `skipped`다.
 - `merge`는 `transcription`이 `done`이고 `diarization`이 `done`, `failed`, `skipped` 중 하나일 때 돌린다. `transcription`이 `failed`면 `merge`는 돌리지 않고 `pending`으로 둔다.
-- 기능에 커넥터가 정해져 있지 않거나, 정해진 커넥터가 준비되지 않았으면(`check`의 `ready`가 `false`) 그 단계는 `skipped`이고 `error`에 이유를 적는다. 단, `transcription`은 `failed`로 적는다.
-- 단계가 시작하고 끝날 때마다 `meeting.json`의 `processing`을 고쳐 쓴다(`state`, `connector`, `model_id`, `attempts`, `error`, `updated_at`).
+- 기능에 커넥터가 설정되어 있지 않거나, 설정된 커넥터가 준비되지 않았으면(`check`의 `ready`가 `false`) 그 단계는 `skipped`이고 `error`에 이유를 적는다. 단, `transcription`은 `failed`로 적는다.
+- 단계가 시작하고 끝날 때마다 `meeting.json`의 `processing`을 갱신한다(`state`, `connector`, `model_id`, `attempts`, `error`, `updated_at`).
 - 처리 전에 파형 요약이 없으면 만든다.
 - 진행 상황은 콜백으로 알린다(어느 회의의 어느 단계가 어떤 상태이고 진행률이 얼마인지).
-- 이미 `done`인 단계는 다시 돌리지 않는다. 특정 단계부터 다시 하라는 요청을 받으면 그 단계와 그 결과를 쓰는 단계를 `pending`으로 되돌린 뒤 진행한다(`transcription` → `merge`, `diarization` → `embedding`과 `merge`).
-- 음원이 지워진 회의(`audio.state`가 `deleted`)는 `transcription`, `diarization`, `embedding`을 다시 돌릴 수 없다. 요청하면 오류로 답한다. `merge`는 다시 돌릴 수 있다. 음원이 지워졌는데 한 번도 돌지 않은 단계는 `transcription`이면 `failed`, 나머지는 `skipped`로 두고 이유를 적는다.
+- 이미 `done`인 단계는 다시 돌리지 않는다. 특정 단계부터 다시 실행하라는 요청을 받으면 그 단계와 그 결과를 쓰는 단계를 `pending`으로 되돌린 뒤 진행한다(`transcription` → `merge`, `diarization` → `embedding`과 `merge`).
+- 음원이 삭제된 회의(`audio.state`가 `deleted`)는 `transcription`, `diarization`, `embedding`을 다시 돌릴 수 없다. 요청하면 오류로 답한다. `merge`는 다시 돌릴 수 있다. 음원이 삭제되었는데 한 번도 돌지 않은 단계는 `transcription`이면 `failed`, 나머지는 `skipped`로 두고 이유를 적는다.
 - `merge`는 `embedding`을 기다리지 않는다. 회의록이 먼저 만들어지고 임베딩은 그 뒤에 끝난다.
-- 전사 옵션의 `language`는 `meeting.json`의 `language`다. `terms`는 설정의 `transcription_terms`가 `true`일 때만 `storage.md` 9장의 목록이고, 아니면 빈 배열이다. 화자분리 옵션의 `num_speakers`는 `speaker_count_hint`다.
+- 전사 옵션의 `language`는 `meeting.json`의 `language`다. `terms`는 설정의 `transcription_terms`가 `true`일 때만 `storage.md` 9장의 목록이고, 아니면 빈 배열이다. 화자 분리 옵션의 `num_speakers`는 `speaker_count_hint`다.
 
 ## 5. 결합(merge)
 
-전사 결과와 화자분리 결과로 `transcript.json`을 만든다.
+전사 결과와 화자 분리 결과로 `transcript.json`을 만든다.
 
 1. **단위 정하기.** 전사 세그먼트에 `words`가 있으면 단어가 단위이고, 없으면 세그먼트 전체가 단위 하나다.
-2. **단위에 화자 배정.** 단위의 구간과 가장 오래 겹치는 화자분리 화자를 배정한다. 겹치는 화자가 없으면 시간상 가장 가까운 화자분리 세그먼트의 화자를 배정한다. 화자분리 결과가 없으면 모든 단위가 화자 0이다.
+2. **단위에 화자 배정.** 단위의 구간과 가장 오래 겹치는 화자 분리 화자를 배정한다. 겹치는 화자가 없으면 시간상 가장 가까운 화자 분리 세그먼트의 화자를 배정한다. 화자 분리 결과가 없으면 모든 단위가 화자 0이다.
 3. **짧은 조각 흡수.** 한 전사 세그먼트 안에서 같은 화자가 이어진 단위 묶음을 "토막"이라 한다. 단어 2개 미만인 토막은 앞 토막에 합치고, 앞 토막이 없으면 뒤 토막에 합친다. 세그먼트에 토막이 하나뿐이면 그대로 둔다. 흡수한 뒤 이웃한 토막의 화자가 같으면 하나로 합친다.
 4. **발화 만들기.** 토막 하나가 발화 하나다. 전사 세그먼트의 경계를 넘어 합치지 않는다. 발화의 `start`는 첫 단위의 시작, `end`는 마지막 단위의 끝, `text`와 `raw_text`는 단위의 글을 `word_separator`로 이은 것(단위가 세그먼트면 세그먼트의 `text`)이다.
-5. **번호 매기기.** 발화를 `start` 순서로 놓고 `u0001`부터 매긴다. 화자분리의 화자 번호는 발화 목록에 처음 나오는 순서대로 `s1`, `s2`로 바꾸고 `label`은 `화자 1`, `화자 2`다.
-6. **확신도.** `speaker_confidence`는 발화의 길이 중 배정된 화자의 화자분리 세그먼트가 덮은 시간의 비율이다. 화자분리 결과가 없으면 `null`이다.
+5. **번호 매기기.** 발화를 `start` 순서로 놓고 `u0001`부터 매긴다. 화자 분리의 화자 번호는 발화 목록에 처음 나오는 순서대로 `s1`, `s2`로 바꾸고 `label`은 `화자 1`, `화자 2`다.
+6. **확신도.** `speaker_confidence`는 발화의 길이 중 배정된 화자의 화자 분리 세그먼트가 덮은 시간의 비율이다. 화자 분리 결과가 없으면 `null`이다.
 
 ### 5.1 사람의 수정이 있는 회의를 다시 결합할 때
 
@@ -96,18 +96,18 @@ diarization ───┤
 | `recording` | `ended_at`이 `null`이다 |
 | `ready` | `merge`가 `done`이다 |
 | `failed` | `transcription`이 `failed`다 |
-| `processing` | 그 밖 |
+| `processing` | 그 외 |
 
 - **전체 다시 만들기**: 저장 위치를 훑어 색인을 새로 채운다. 사라진 회의는 색인에서 뺀다.
-- **부분 갱신**: 회의 폴더 하나를 다시 읽어 그 줄만 고친다. 코어가 회의를 바꿀 때마다 부른다.
+- **부분 갱신**: 회의 폴더 하나를 다시 읽어 해당 행만 갱신한다. 코어가 회의를 바꿀 때마다 부른다.
 - **파일 변경 감시**: 저장 위치를 감시하다가 `meeting.json`이나 `transcript.json`이 바뀌거나 회의 폴더가 생기고 없어지고 옮겨지면 부분 갱신을 한다. 0.5초 안의 연속 변경은 한 번으로 묶는다. 감시는 켜고 끌 수 있는 별도 기능으로 둔다(앱이 켠다).
-- **목록 조회**: 프로젝트, 시작 시각의 범위(부터, 까지)로 거르고 시작 시각의 최신순으로 돌려준다. 프로젝트 목록(이름과 회의 수)도 돌려준다.
+- **목록 조회**: 프로젝트, 시작 시각의 범위(시작일, 종료일)로 필터링하고 시작 시각의 최신순으로 돌려준다. 프로젝트 목록(이름과 회의 수)도 돌려준다.
 - 읽을 수 없는 회의는 폴더 경로에서 만든 고정된 `id`를 받고, 시작 시각은 폴더 이름의 앞부분(`YYYY-MM-DD HHMM`)에서 읽으며(읽을 수 없으면 폴더의 수정 시각), 표시용 제목은 폴더 이름이다.
 - 같은 `id`의 회의 폴더가 둘이면 `meeting.json`의 수정 시각이 나중인 쪽을 쓰고, 다른 쪽은 경고로 알린다.
 
 ## 7. 수정
 
-`storage.md` 6장의 연산을 함수로 제공한다. 각 연산은 `transcript.json` 고쳐 쓰기, `corrections.jsonl` 붙여 쓰기, 필요하면 `meeting.json`의 `review` 고쳐 쓰기, 색인 부분 갱신을 한다. 없는 발화나 화자를 가리키면 아무것도 바꾸지 않고 오류를 돌려준다.
+`storage.md` 6장의 연산을 함수로 제공한다. 각 연산은 `transcript.json` 갱신, `corrections.jsonl` 추가 기록, 필요하면 `meeting.json`의 `review` 갱신, 색인 부분 갱신을 한다. 없는 발화나 화자를 가리키면 아무것도 바꾸지 않고 오류를 돌려준다.
 
 ## 8. 내보내기
 
@@ -149,40 +149,40 @@ Markdown:
 |---|---|
 | 회의 만들기(녹음용) | 프로젝트 폴더와 회의 폴더, `meeting.json`을 만들고 녹음할 WAV의 경로를 돌려준다 |
 | 녹음 마무리 | `.recording.wav`를 FLAC으로 바꾸고 `ended_at`, `duration_sec`, `tracks`를 채운다 |
-| 끊긴 녹음 살리기 | `storage.md` 8장의 방법으로 살린 뒤 녹음 마무리를 한다 |
+| 끊긴 녹음 복구 | `storage.md` 8장의 방법으로 복구한 뒤 녹음 마무리를 한다 |
 | 파일에서 가져오기 | 기존 오디오 파일(WAV, FLAC)로 회의를 만든다. 시작 시각은 받은 값, 없으면 파일의 수정 시각에서 길이를 뺀 시각이다 |
-| 제목과 프로젝트 바꾸기 | `meeting.json`을 고치고 회의 폴더를 새 이름과 위치로 옮긴다 |
-| 음원 지우기 | `storage.md` 8장의 방법을 따른다 |
-| 회의 지우기 | 회의 폴더를 OS의 휴지통으로 보내고 색인에서 뺀다 |
-| 화자 확인함 | `review`를 고치고 `corrections.jsonl`에 `review` 줄을 붙인다 |
+| 제목과 프로젝트 변경 | `meeting.json`을 수정하고 회의 폴더를 새 이름과 위치로 옮긴다 |
+| 음원 삭제 | `storage.md` 8장의 방법을 따른다 |
+| 회의 삭제 | 회의 폴더를 OS의 휴지통으로 보내고 색인에서 뺀다 |
+| 화자 확인 완료 | `review`를 수정하고 `corrections.jsonl`에 `review` 줄을 추가한다 |
 
 휴지통으로 보낼 수 없는 환경(테스트)에서는 환경 변수 `KIROKU_TRASH_DIR`가 가리키는 폴더로 옮긴다.
 
 ## 10. 명령줄 도구
 
-실행 파일 이름은 `kiroku`다. 결과는 사람이 읽는 글로 내고, `--json`을 주면 JSON으로 낸다. 실패하면 0이 아닌 코드로 끝난다.
+실행 파일 이름은 `kiroku`다. 결과는 사람이 읽기 쉬운 텍스트로 출력하고, `--json`을 지정하면 JSON으로 출력한다. 실패하면 0이 아닌 코드로 종료된다.
 
 | 명령 | 동작 |
 |---|---|
-| `kiroku import <오디오 파일> [--project 이름] [--title 제목] [--language 코드] [--no-process]` | 파일에서 회의를 만들고 처리까지 한다. 만든 회의 폴더의 경로를 낸다 |
-| `kiroku process <회의 폴더> [--from 단계]` | 처리를 진행한다. 진행 상황을 표준 오류에 낸다 |
-| `kiroku list [--project 이름] [--from 날짜] [--to 날짜]` | 색인에서 회의 목록을 낸다 |
-| `kiroku show <회의 폴더>` | 회의의 상태와 발화를 낸다 |
-| `kiroku export <회의 폴더> --format md\|txt` | 내보낸 글을 표준 출력에 낸다 |
+| `kiroku import <오디오 파일> [--project 이름] [--title 제목] [--language 코드] [--no-process]` | 파일에서 회의를 만들고 처리까지 한다. 생성된 회의 폴더의 경로를 출력한다 |
+| `kiroku process <회의 폴더> [--from 단계]` | 처리를 진행한다. 진행 상황을 표준 오류로 출력한다 |
+| `kiroku list [--project 이름] [--from 날짜] [--to 날짜]` | 색인에서 회의 목록을 출력한다 |
+| `kiroku show <회의 폴더>` | 회의의 상태와 발화를 출력한다 |
+| `kiroku export <회의 폴더> --format md\|txt` | 내보낸 글을 표준 출력으로 내보낸다 |
 | `kiroku reindex` | 색인을 전체 다시 만든다 |
-| `kiroku connectors check` | 설정된 커넥터마다 준비 점검 결과를 낸다 |
+| `kiroku connectors check` | 설정된 커넥터마다 준비 점검 결과를 출력한다 |
 | `kiroku connectors install <이름> [--key 항목]...` | 빠진 항목을 설치한다 |
-| `kiroku edit text <회의 폴더> <발화 id> <새 문장>` | 문장 고치기 |
-| `kiroku edit speaker <회의 폴더> <발화 id> <화자 id>` | 문장의 화자 바꾸기 |
-| `kiroku edit rename-speaker <회의 폴더> <화자 id> <이름>` | 화자 이름 바꾸기 |
+| `kiroku edit text <회의 폴더> <발화 id> <새 문장>` | 문장 수정 |
+| `kiroku edit speaker <회의 폴더> <발화 id> <화자 id>` | 문장의 화자 변경 |
+| `kiroku edit rename-speaker <회의 폴더> <화자 id> <이름>` | 화자 이름 변경 |
 | `kiroku edit split <회의 폴더> <발화 id> <글자 위치>` | 문장 나누기 |
-| `kiroku edit review <회의 폴더> [--unset]` | 화자 확인함 |
-| `kiroku delete-audio <회의 폴더>` | 음원 지우기 |
-| `kiroku delete <회의 폴더>` | 회의 지우기 |
+| `kiroku edit review <회의 폴더> [--unset]` | 화자 확인 완료 |
+| `kiroku delete-audio <회의 폴더>` | 음원 삭제 |
+| `kiroku delete <회의 폴더>` | 회의 삭제 |
 
 ## 11. 시험
 
 - 결합, 문장 나누기, 다시 결합할 때의 잇기, 내보내기, 회의 폴더 이름 짓기는 고정된 입력에 대한 단위 시험을 둔다.
-- 저장은 읽고 다시 쓴 파일에서 모르는 필드가 보존되는지 시험한다.
-- 처리 진행은 시험용 가짜 커넥터(규약을 따르는 작은 프로그램, 정해진 결과를 낸다)로 끝까지 돌려 시험한다. 가짜 커넥터는 실패, 지연, 잘못된 결과를 흉내 낼 수 있어야 하고, 그것으로 재시도와 제한 시간과 결과 검사를 시험한다.
+- 저장은 읽고 다시 쓴 파일에서 알 수 없는 필드가 보존되는지 시험한다.
+- 처리 진행은 시험용 가짜 커넥터(규약을 따르는 작은 프로그램, 정해진 결과를 반환한다)로 끝까지 돌려 시험한다. 가짜 커넥터는 실패, 지연, 잘못된 결과를 흉내 낼 수 있어야 하고, 그것으로 재시도와 제한 시간과 결과 검사를 시험한다.
 - 시험은 `KIROKU_APP_DIR`, `KIROKU_CACHE_DIR`, `KIROKU_CONNECTORS_DIR`, `KIROKU_TRASH_DIR`와 임시 저장 위치를 써서 사용자의 실제 폴더를 건드리지 않는다.

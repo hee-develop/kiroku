@@ -19,7 +19,7 @@ use super::{AudioInfo, Container};
 use crate::error::{Error, Result};
 
 fn sym_err(path: &Path, e: SymError) -> Error {
-    Error::Audio(format!("FLAC을 읽지 못했다({}): {e}", path.display()))
+    Error::Audio(format!("FLAC을 읽지 못했습니다({}): {e}", path.display()))
 }
 
 type OpenedStream = (Box<dyn FormatReader>, Box<dyn Decoder>, u32, AudioInfo);
@@ -37,7 +37,7 @@ pub(super) struct FlacReader {
 impl FlacReader {
     fn open_stream(path: &Path) -> Result<OpenedStream> {
         let file = File::open(path)
-            .map_err(|e| Error::io(format!("오디오 파일을 열지 못했다({})", path.display()), e))?;
+            .map_err(|e| Error::io(format!("오디오 파일을 열지 못했습니다({})", path.display()), e))?;
         let mss = MediaSourceStream::new(Box::new(file), Default::default());
         let mut hint = Hint::new();
         hint.with_extension("flac");
@@ -52,15 +52,15 @@ impl FlacReader {
         let format = probed.format;
         let track = format
             .default_track()
-            .ok_or_else(|| Error::Audio(format!("오디오 트랙이 없다: {}", path.display())))?;
+            .ok_or_else(|| Error::Audio(format!("오디오 트랙이 없습니다: {}", path.display())))?;
         let p = &track.codec_params;
         let sample_rate = p
             .sample_rate
-            .ok_or_else(|| Error::Audio("샘플레이트를 알 수 없다".into()))?;
+            .ok_or_else(|| Error::Audio("샘플레이트를 알 수 없습니다".into()))?;
         let channels = p
             .channels
             .map(|c| c.count() as u16)
-            .ok_or_else(|| Error::Audio("채널 수를 알 수 없다".into()))?;
+            .ok_or_else(|| Error::Audio("채널 수를 알 수 없습니다".into()))?;
         let bits = p.bits_per_sample.unwrap_or(16) as u16;
         let frames = p.n_frames.unwrap_or(0);
         let track_id = track.id;
@@ -215,7 +215,7 @@ pub struct FlacWriter {
 impl FlacWriter {
     pub fn create(dest: &Path, sample_rate: u32, channels: u16, bits: u16) -> Result<FlacWriter> {
         let bad =
-            |e: &dyn std::fmt::Display| Error::Audio(format!("FLAC 설정이 올바르지 않다: {e}"));
+            |e: &dyn std::fmt::Display| Error::Audio(format!("FLAC 설정이 올바르지 않습니다: {e}"));
         let info = StreamInfo::new(
             sample_rate as usize,
             usize::from(channels),
@@ -232,11 +232,11 @@ impl FlacWriter {
             .map_err(|e| bad(&format!("{e:?}")))?;
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| Error::io(format!("폴더를 만들지 못했다({})", parent.display()), e))?;
+                .map_err(|e| Error::io(format!("폴더를 만들지 못했습니다({})", parent.display()), e))?;
         }
         let tmp = crate::fsutil::tmp_sibling(dest);
         let file = File::create(&tmp)
-            .map_err(|e| Error::io(format!("파일을 만들지 못했다({})", tmp.display()), e))?;
+            .map_err(|e| Error::io(format!("파일을 만들지 못했습니다({})", tmp.display()), e))?;
         let mut w = FlacWriter {
             out: BufWriter::new(file),
             tmp,
@@ -258,10 +258,10 @@ impl FlacWriter {
         let mut sink = ByteSink::new();
         self.stream
             .write(&mut sink)
-            .map_err(|e| Error::Audio(format!("FLAC 머리를 쓰지 못했다: {e:?}")))?;
+            .map_err(|e| Error::Audio(format!("FLAC 헤더를 쓰지 못했습니다: {e:?}")))?;
         self.out
             .write_all(sink.as_slice())
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))
     }
 
     fn encode_block(&mut self, samples: &[i32]) -> Result<()> {
@@ -272,7 +272,7 @@ impl FlacWriter {
             .map_err(|e| Error::Audio(format!("FLAC 버퍼 오류: {e:?}")))?;
         self.ctx
             .fill_interleaved(samples)
-            .map_err(|e| Error::Audio(format!("FLAC 요약 오류: {e:?}")))?;
+            .map_err(|e| Error::Audio(format!("FLAC 체크섬(MD5) 계산 오류: {e:?}")))?;
         let frame = flacenc::encode_fixed_size_frame(
             &self.config,
             &fb,
@@ -284,10 +284,10 @@ impl FlacWriter {
         let mut sink = ByteSink::new();
         frame
             .write(&mut sink)
-            .map_err(|e| Error::Audio(format!("FLAC 프레임을 쓰지 못했다: {e:?}")))?;
+            .map_err(|e| Error::Audio(format!("FLAC 프레임을 쓰지 못했습니다: {e:?}")))?;
         self.out
             .write_all(sink.as_slice())
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))?;
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))?;
         self.frame_no += 1;
         self.total += frames;
         Ok(())
@@ -332,26 +332,26 @@ impl FlacWriter {
         };
         let info = self.stream.stream_info_mut();
         info.set_block_sizes(block, block)
-            .map_err(|e| Error::Audio(format!("FLAC 머리를 고치지 못했다: {e:?}")))?;
+            .map_err(|e| Error::Audio(format!("FLAC 헤더를 수정하지 못했습니다: {e:?}")))?;
         info.set_md5_digest(&digest);
         info.set_total_samples(total);
         self.out
             .flush()
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))?;
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))?;
         self.out
             .seek(SeekFrom::Start(0))
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))?;
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))?;
         self.write_header()?;
         self.out
             .flush()
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))?;
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))?;
         self.out
             .get_ref()
             .sync_all()
-            .map_err(|e| Error::io("FLAC을 쓰지 못했다", e))?;
+            .map_err(|e| Error::io("FLAC을 쓰지 못했습니다", e))?;
         std::fs::rename(&self.tmp, &self.dest).map_err(|e| {
             Error::io(
-                format!("파일 이름을 바꾸지 못했다({})", self.dest.display()),
+                format!("파일 이름을 바꾸지 못했습니다({})", self.dest.display()),
                 e,
             )
         })?;

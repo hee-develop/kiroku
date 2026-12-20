@@ -21,7 +21,7 @@ where
     let service = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || f(&service))
         .await
-        .map_err(|e| CommandError::new("internal", format!("내부 오류가 났습니다: {e}")))?
+        .map_err(|e| CommandError::new("internal", format!("내부 오류가 발생했습니다: {e}")))?
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -182,7 +182,7 @@ pub async fn copy_export<R: Runtime>(
     let text = run(&state, move |s| s.export_text(&meeting_id, &format)).await?;
     app.clipboard()
         .write_text(text)
-        .map_err(|e| CommandError::new("clipboard", format!("클립보드에 넣지 못했습니다: {e}")))
+        .map_err(|e| CommandError::new("clipboard", format!("클립보드에 복사하지 못했습니다: {e}")))
 }
 
 #[tauri::command(rename_all = "snake_case")]

@@ -49,7 +49,7 @@ fn probe_prompt_tokens(
 ) -> Result<usize, Failure> {
     let silence = PathBuf::from(format!("{}-probe.wav", scratch.display()));
     let _cleanup = TempJson(silence.clone());
-    std::fs::write(&silence, wav::silence(16000)).map_err(|e| Failure::internal(format!("임시 파일을 쓸 수 없다: {e}")))?;
+    std::fs::write(&silence, wav::silence(16000)).map_err(|e| Failure::internal(format!("임시 파일을 쓸 수 없습니다: {e}")))?;
     let mut cmd = Command::new(&runtime.path);
     cmd.arg("-m").arg(model_file).arg("-f").arg(&silence);
     cmd.args(["-l", lang, "-mc", "2", "-bs", "1", "-bo", "1", "-nt", "--prompt", prompt, crate::runtime::CARRY_OPTION]);
@@ -61,10 +61,10 @@ fn probe_prompt_tokens(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| Failure::runtime_failed(format!("런타임을 실행할 수 없다: {e}"), false))?;
+        .map_err(|e| Failure::runtime_failed(format!("런타임을 실행할 수 없습니다: {e}"), false))?;
     if !output.status.success() {
         return Err(Failure::runtime_failed(
-            format!("프롬프트 길이 확인이 정상 종료하지 않았다({})", output.status),
+            format!("프롬프트 길이 확인이 비정상 종료되었습니다({})", output.status),
             true,
         ));
     }
@@ -83,10 +83,10 @@ fn absolute_path(value: &Value, what: &str) -> Result<PathBuf, Failure> {
     let s = value
         .as_str()
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| Failure::invalid_input(format!("{what} 가 없다")))?;
+        .ok_or_else(|| Failure::invalid_input(format!("{what} 값이 없습니다")))?;
     let p = Path::new(s);
     if !p.is_absolute() {
-        return Err(Failure::invalid_input(format!("{what} 는 절대 경로여야 한다")));
+        return Err(Failure::invalid_input(format!("{what} 값은 절대 경로여야 합니다")));
     }
     Ok(p.to_path_buf())
 }
@@ -99,10 +99,10 @@ fn string_list(value: &Value) -> Result<Vec<String>, Failure> {
             .map(|v| {
                 v.as_str()
                     .map(str::to_string)
-                    .ok_or_else(|| Failure::invalid_input("options.terms 는 문자열 배열이어야 한다"))
+                    .ok_or_else(|| Failure::invalid_input("options.terms는 문자열 배열이어야 합니다"))
             })
             .collect(),
-        _ => Err(Failure::invalid_input("options.terms 는 문자열 배열이어야 한다")),
+        _ => Err(Failure::invalid_input("options.terms는 문자열 배열이어야 합니다")),
     }
 }
 
@@ -114,10 +114,10 @@ fn language(options: &Value) -> Result<String, Failure> {
             if s.chars().all(|c| c.is_ascii_alphabetic() || c == '-') {
                 Ok(s)
             } else {
-                Err(Failure::invalid_input(format!("options.language 값이 잘못됐다: {s}")))
+                Err(Failure::invalid_input(format!("options.language 값이 올바르지 않습니다: {s}")))
             }
         }
-        _ => Err(Failure::invalid_input("options.language 는 문자열이어야 한다")),
+        _ => Err(Failure::invalid_input("options.language는 문자열이어야 합니다")),
     }
 }
 
@@ -127,12 +127,12 @@ pub fn run(
     progress: &mut dyn FnMut(Option<f64>, &str),
 ) -> Result<JobOutcome, Failure> {
     if request["capability"] != "transcription" {
-        return Err(Failure::new("unsupported", "transcription 만 지원한다", false));
+        return Err(Failure::new("unsupported", "transcription만 지원합니다", false));
     }
     let audio_path = absolute_path(&request["input"]["audio_path"], "input.audio_path")?;
     let output_path = absolute_path(&request["output_path"], "output_path")?;
     if !audio_path.is_file() {
-        return Err(Failure::invalid_input(format!("오디오 파일이 없다: {}", audio_path.display())));
+        return Err(Failure::invalid_input(format!("오디오 파일을 찾을 수 없습니다: {}", audio_path.display())));
     }
     let lang = language(&request["options"])?;
     let term_list = string_list(&request["options"]["terms"])?;
@@ -153,7 +153,7 @@ pub fn run(
         return Err(Failure::not_ready(reasons.join(" / ")));
     }
     let (Some(config), Some(runtime), Some(model_file)) = (eval.config.as_ref(), eval.runtime.as_ref(), eval.model_file.as_ref()) else {
-        return Err(Failure::internal("점검 결과가 비어 있다"));
+        return Err(Failure::internal("점검 결과가 비어 있습니다"));
     };
     let model_id = model_id_for(model_file);
 
@@ -170,7 +170,7 @@ pub fn run(
 
     let mut selected = terms::select(&term_list);
     if selected.used > 0 && !runtime.has_carry_prompt {
-        log(&format!("런타임에 {} 옵션이 없어 고유명사를 쓰지 않는다", crate::runtime::CARRY_OPTION));
+        log(&format!("런타임에 {} 옵션이 없어 고유명사를 사용하지 않습니다", crate::runtime::CARRY_OPTION));
         selected = terms::SelectedTerms { prompt: String::new(), used: 0 };
     }
     let mut max_context = 0u64;
@@ -185,13 +185,13 @@ pub fn run(
             log(&format!("고유명사 {}개, 프롬프트 {tokens}토큰, -mc {max_context}", selected.used));
             break;
         }
-        log(&format!("프롬프트가 {tokens}토큰이라 길이를 줄인다"));
+        log(&format!("프롬프트가 {tokens}토큰이라 길이를 줄입니다"));
         budget = budget.saturating_sub(tokens - terms::PROMPT_BUDGET + 1);
         selected = terms::select_within(&term_list, budget);
     }
     if selected.used > 0 && max_context == 0 {
         selected = terms::SelectedTerms { prompt: String::new(), used: 0 };
-        log("프롬프트 길이를 맞추지 못해 고유명사를 쓰지 않는다");
+        log("프롬프트 길이를 맞추지 못해 고유명사를 사용하지 않습니다");
     }
 
     let mut cmd = Command::new(&runtime.path);
@@ -207,7 +207,7 @@ pub fn run(
             log(&format!("단어 시각: DTW({preset})"));
             cmd.args(["-nfa", "-dtw", preset]);
         }
-        None => log("단어 시각: 런타임 기본 토큰 시각(DTW 를 쓸 수 없는 모델 또는 런타임)"),
+        None => log("단어 시각: 런타임 기본 토큰 시각(DTW를 사용할 수 없는 모델 또는 런타임)"),
     }
     if selected.used > 0 {
         cmd.args(["--prompt", &selected.prompt]);
@@ -218,12 +218,12 @@ pub fn run(
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
     let mut child = ChildGuard(
         cmd.spawn()
-            .map_err(|e| Failure::runtime_failed(format!("런타임을 실행할 수 없다: {e}"), false))?,
+            .map_err(|e| Failure::runtime_failed(format!("런타임을 실행할 수 없습니다: {e}"), false))?,
     );
     log(&format!("전사 시작: 고유명사 {}개", selected.used));
     progress(Some(0.0), "전사 시작");
 
-    let stderr = child.0.stderr.take().ok_or_else(|| Failure::internal("런타임 표준 오류를 열 수 없다"))?;
+    let stderr = child.0.stderr.take().ok_or_else(|| Failure::internal("런타임 표준 오류를 열 수 없습니다"))?;
     let mut reader = BufReader::new(stderr);
     let mut tail: Vec<String> = Vec::new();
     let mut last_sent = -1.0f64;
@@ -256,33 +256,33 @@ pub fn run(
     let status = child
         .0
         .wait()
-        .map_err(|e| Failure::runtime_failed(format!("런타임 종료를 확인할 수 없다: {e}"), true))?;
+        .map_err(|e| Failure::runtime_failed(format!("런타임 종료를 확인할 수 없습니다: {e}"), true))?;
     if !status.success() {
         let shown: Vec<&str> = tail.iter().rev().take(3).rev().map(String::as_str).collect();
         return Err(Failure::runtime_failed(
-            format!("런타임이 정상 종료하지 않았다({status}): {}", shown.join(" | ")),
+            format!("런타임이 비정상 종료되었습니다({status}): {}", shown.join(" | ")),
             true,
         ));
     }
 
     let bytes = std::fs::read(&json_path)
-        .map_err(|e| Failure::runtime_failed(format!("런타임이 결과 파일을 만들지 않았다: {e}"), true))?;
+        .map_err(|e| Failure::runtime_failed(format!("런타임이 결과 파일을 생성하지 않았습니다: {e}"), true))?;
     let parsed = transcript::parse(&bytes, dtw_preset.is_some()).map_err(|e| Failure::runtime_failed(e, false))?;
     let segments = transcript::clean(parsed.segments);
     let language_out = parsed.language.unwrap_or_else(|| lang.clone());
     let output = transcript::to_output(&model_id, &language_out, wav_info.duration_sec, selected.used, &segments);
     write_atomic(&output_path, &output)?;
-    progress(Some(1.0), "전사 끝");
+    progress(Some(1.0), "전사 완료");
     Ok(JobOutcome { output_path, model_id })
 }
 
 fn write_atomic(path: &Path, value: &Value) -> Result<(), Failure> {
     let tmp = PathBuf::from(format!("{}.tmp-{}", path.display(), std::process::id()));
     let body = serde_json::to_vec_pretty(value).map_err(|e| Failure::internal(e.to_string()))?;
-    std::fs::write(&tmp, body).map_err(|e| Failure::internal(format!("결과 파일을 쓸 수 없다: {e}")))?;
+    std::fs::write(&tmp, body).map_err(|e| Failure::internal(format!("결과 파일을 쓸 수 없습니다: {e}")))?;
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
-        Failure::internal(format!("결과 파일 이름을 바꿀 수 없다: {e}"))
+        Failure::internal(format!("결과 파일 이름을 변경할 수 없습니다: {e}"))
     })
 }
 

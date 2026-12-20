@@ -19,7 +19,7 @@ fi
 source "$env_file"
 
 if [[ -z "${KIROKU_APP_DIR:-}" ]]; then
-  echo "env.sh가 KIROKU_APP_DIR를 정하지 않았습니다. 실행을 멈춥니다." >&2
+  echo "env.sh에 KIROKU_APP_DIR가 설정되어 있지 않습니다. 실행을 멈춥니다." >&2
   exit 1
 fi
 

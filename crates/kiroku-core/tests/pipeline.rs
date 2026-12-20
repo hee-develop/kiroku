@@ -402,7 +402,7 @@ fn not_installed_or_not_ready_connectors_are_skipped() {
     process(&k, &dir, None);
     let t = stage(&dir, "transcription");
     assert_eq!(t["state"], "failed");
-    assert!(t["error"].as_str().unwrap().contains("준비되지 않았다"));
+    assert!(t["error"].as_str().unwrap().contains("준비되지 않았습니다"));
     assert!(
         env.requests("fake-tr").is_empty(),
         "준비되지 않았으면 작업을 보내지 않는다"

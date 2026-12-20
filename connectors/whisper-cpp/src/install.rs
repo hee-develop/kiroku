@@ -16,19 +16,19 @@ pub fn run(
         .map(|a| a.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
     if let Some(other) = keys.iter().find(|k| **k != "model") {
-        return Err(Failure::new("unsupported", format!("설치할 수 없는 항목이다: {other}"), false));
+        return Err(Failure::new("unsupported", format!("설치할 수 없는 항목입니다: {other}"), false));
     }
     if keys.is_empty() {
         return Ok(());
     }
     let config = Config::parse(request.get("config")).map_err(Failure::invalid_input)?;
     if config.model_path.is_some() {
-        return Err(Failure::invalid_input("config.model_path 로 지정한 모델은 내려받을 수 없다"));
+        return Err(Failure::invalid_input("config.model_path로 지정한 모델은 다운로드할 수 없습니다"));
     }
-    let data_dir = data_dir.ok_or_else(|| Failure::not_ready("KIROKU_CONNECTOR_DATA_DIR 가 정해져 있지 않다"))?;
+    let data_dir = data_dir.ok_or_else(|| Failure::not_ready("KIROKU_CONNECTOR_DATA_DIR 환경 변수가 설정되어 있지 않습니다"))?;
     let dest = config.model_file(Some(data_dir)).map_err(Failure::internal)?;
     if dest.metadata().map(|m| m.is_file() && m.len() > 0).unwrap_or(false) {
-        progress(Some(1.0), "이미 설치돼 있다");
+        progress(Some(1.0), "이미 설치되어 있습니다");
         return Ok(());
     }
     download(&config.model_url(), &dest, progress)
@@ -51,8 +51,8 @@ enum Start {
 }
 
 pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(Option<f64>, &str)) -> Result<(), Failure> {
-    let dir = dest.parent().ok_or_else(|| Failure::internal("대상 경로가 잘못됐다"))?;
-    std::fs::create_dir_all(dir).map_err(|e| Failure::internal(format!("폴더를 만들 수 없다: {e}")))?;
+    let dir = dest.parent().ok_or_else(|| Failure::internal("대상 경로가 올바르지 않습니다"))?;
+    std::fs::create_dir_all(dir).map_err(|e| Failure::internal(format!("폴더를 생성할 수 없습니다: {e}")))?;
     let part = part_path(dest);
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(20))
@@ -90,19 +90,19 @@ pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(Option<f64>, &s
                     let _ = std::fs::remove_file(&part);
                     continue;
                 } else {
-                    return Err(net_error("이어받을 수 없어 처음부터 받으려 했으나 서버가 거절했다".into()));
+                    return Err(net_error("이어받기에 실패해 처음부터 다시 시도했으나 서버가 요청을 거부했습니다".into()));
                 }
             }
             Err(ureq::Error::Status(code, _)) => {
-                return Err(Failure::runtime_failed(format!("서버가 {code} 로 답했다"), code >= 500 || code == 429));
+                return Err(Failure::runtime_failed(format!("서버가 HTTP {code} 오류를 반환했습니다"), code >= 500 || code == 429));
             }
-            Err(e) => return Err(net_error(format!("내려받기 연결 실패: {e}"))),
+            Err(e) => return Err(net_error(format!("다운로드 연결에 실패했습니다: {e}"))),
         };
 
         match (start, response) {
             (Start::AlreadyComplete, _) => {}
             (Start::Resumed { total }, Some(resp)) => {
-                log(&format!("이어받기: {existing} 바이트부터"));
+                log(&format!("이어받기: {existing}바이트부터"));
                 let file = OpenOptions::new().append(true).open(&part).map_err(io_err)?;
                 copy_body(resp.into_reader(), file, existing, total, progress)?;
             }
@@ -110,17 +110,17 @@ pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(Option<f64>, &s
                 let file = File::create(&part).map_err(io_err)?;
                 copy_body(resp.into_reader(), file, 0, total, progress)?;
             }
-            _ => return Err(Failure::internal("내려받기 상태가 잘못됐다")),
+            _ => return Err(Failure::internal("다운로드 상태가 올바르지 않습니다")),
         }
         break;
     }
-    std::fs::rename(&part, dest).map_err(|e| Failure::internal(format!("이름을 바꿀 수 없다: {e}")))?;
-    progress(Some(1.0), "모델 내려받기 끝");
+    std::fs::rename(&part, dest).map_err(|e| Failure::internal(format!("파일 이름을 변경할 수 없습니다: {e}")))?;
+    progress(Some(1.0), "모델 다운로드 완료");
     Ok(())
 }
 
 fn io_err(e: std::io::Error) -> Failure {
-    Failure::internal(format!("파일을 쓸 수 없다: {e}"))
+    Failure::internal(format!("파일을 쓸 수 없습니다: {e}"))
 }
 
 fn copy_body(
@@ -140,7 +140,7 @@ fn copy_body(
             Ok(n) => n,
             Err(e) => {
                 let _ = file.flush();
-                return Err(net_error(format!("내려받다가 끊겼다: {e}")));
+                return Err(net_error(format!("다운로드 중 연결이 끊겼습니다: {e}")));
             }
         };
         file.write_all(&buf[..n]).map_err(io_err)?;
@@ -153,13 +153,13 @@ fn copy_body(
         if due {
             last_fraction = fraction.unwrap_or(0.0);
             last_time = Instant::now();
-            progress(fraction.map(|f| f.min(0.99)), "모델 내려받는 중");
+            progress(fraction.map(|f| f.min(0.99)), "모델 다운로드 중");
         }
     }
     file.flush().map_err(io_err)?;
     if let Some(t) = total {
         if written != t {
-            return Err(net_error(format!("받은 크기가 맞지 않는다({written}/{t} 바이트)")));
+            return Err(net_error(format!("다운로드한 파일 크기가 일치하지 않습니다({written}/{t}바이트)")));
         }
     }
     Ok(())

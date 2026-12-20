@@ -36,11 +36,11 @@ fn is_special(token: &str) -> bool {
 
 pub fn parse(bytes: &[u8], use_dtw: bool) -> Result<Parsed, String> {
     let text = String::from_utf8_lossy(bytes);
-    let root: Value = serde_json::from_str(&text).map_err(|e| format!("런타임 출력을 읽을 수 없다: {e}"))?;
+    let root: Value = serde_json::from_str(&text).map_err(|e| format!("런타임 출력을 읽을 수 없습니다: {e}"))?;
     let items = root
         .get("transcription")
         .and_then(Value::as_array)
-        .ok_or("런타임 출력에 transcription 이 없다")?;
+        .ok_or("런타임 출력에 transcription이 없습니다")?;
     let mut segments = Vec::new();
     for item in items {
         let ms = |v: &Value, k: &str| v["offsets"][k].as_f64().map(|x| x / 1000.0);

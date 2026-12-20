@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "메인 창이 쓰는 권한. 폴더 고르기와 이벤트 수신만 연다.",
+  "description": "메인 창에서 사용하는 권한입니다. 폴더 선택과 이벤트 수신만 허용합니다.",
   "windows": ["main"],
   "permissions": ["core:default", "dialog:allow-open"]
 }

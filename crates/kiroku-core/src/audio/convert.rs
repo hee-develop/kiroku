@@ -55,7 +55,7 @@ pub fn to_connector_wav(
     let scale = full_scale(info.effective_bits());
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)
-            .map_err(|e| Error::io(format!("폴더를 만들지 못했다({})", parent.display()), e))?;
+            .map_err(|e| Error::io(format!("폴더를 만들지 못했습니다({})", parent.display()), e))?;
     }
     let tmp = crate::fsutil::tmp_sibling(dest);
     let result = (|| -> Result<()> {
@@ -66,10 +66,10 @@ pub fn to_connector_wav(
             sample_format: hound::SampleFormat::Int,
         };
         let file = File::create(&tmp)
-            .map_err(|e| Error::io(format!("파일을 만들지 못했다({})", tmp.display()), e))?;
+            .map_err(|e| Error::io(format!("파일을 만들지 못했습니다({})", tmp.display()), e))?;
         let mut writer = hound::WavWriter::new(BufWriter::new(file), spec)
-            .map_err(|e| Error::Audio(format!("WAV를 쓰지 못했다: {e}")))?;
-        let werr = |e: hound::Error| Error::Audio(format!("WAV를 쓰지 못했다: {e}"));
+            .map_err(|e| Error::Audio(format!("WAV를 쓰지 못했습니다: {e}")))?;
+        let werr = |e: hound::Error| Error::Audio(format!("WAV를 쓰지 못했습니다: {e}"));
         let mut resamplers: Vec<Resampler> = (0..out_ch)
             .map(|_| Resampler::new(info.sample_rate, sample_rate))
             .collect();
@@ -101,7 +101,7 @@ pub fn to_connector_wav(
         write_planar(&mut writer, &res_out).map_err(werr)?;
         writer.finalize().map_err(werr)?;
         std::fs::rename(&tmp, dest)
-            .map_err(|e| Error::io(format!("파일 이름을 바꾸지 못했다({})", dest.display()), e))
+            .map_err(|e| Error::io(format!("파일 이름을 바꾸지 못했습니다({})", dest.display()), e))
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);

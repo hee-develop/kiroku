@@ -105,7 +105,7 @@ def read_config(config):
     for key in ("segmentation_model_path", "embedding_model_path"):
         value = config.get(key)
         if value is not None and (not isinstance(value, str) or not os.path.isabs(value)):
-            raise ConnectorError("invalid_input", "config.%s 는 절대 경로 문자열이어야 합니다" % key)
+            raise ConnectorError("invalid_input", "config.%s 값은 절대 경로 문자열이어야 합니다" % key)
         out[key] = value
 
     def number(key, default, kind, minimum):
@@ -113,9 +113,9 @@ def read_config(config):
         if value is None:
             return default
         if isinstance(value, bool) or not isinstance(value, (int, float)) or (kind is int and int(value) != value):
-            raise ConnectorError("invalid_input", "config.%s 는 숫자여야 합니다" % key)
+            raise ConnectorError("invalid_input", "config.%s 값은 숫자여야 합니다" % key)
         if value < minimum:
-            raise ConnectorError("invalid_input", "config.%s 는 %s 이상이어야 합니다" % (key, minimum))
+            raise ConnectorError("invalid_input", "config.%s 값은 %s 이상이어야 합니다" % (key, minimum))
         return kind(value)
 
     out["cluster_threshold"] = number("cluster_threshold", DEFAULT_CLUSTER_THRESHOLD, float, 0.0)
@@ -222,7 +222,7 @@ def check(config):
                           "installable": False, "size_bytes": None, "source": None})
         elif from_config:
             items.append({"key": key, "label": spec["label"], "ok": False,
-                          "detail": "config 로 지정한 파일이 없습니다: %s" % path,
+                          "detail": "config로 지정한 파일이 없습니다: %s" % path,
                           "installable": False, "size_bytes": None, "source": None})
         else:
             items.append({"key": key, "label": spec["label"], "ok": False, "detail": "파일이 없습니다",

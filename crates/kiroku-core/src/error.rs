@@ -38,17 +38,17 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
-    #[error("형식이 맞지 않는다({}): {message}", path.display())]
+    #[error("형식이 올바르지 않습니다({}): {message}", path.display())]
     Format { path: PathBuf, message: String },
-    #[error("찾을 수 없다: {0}")]
+    #[error("찾을 수 없습니다: {0}")]
     NotFound(String),
-    #[error("이미 있다: {0}")]
+    #[error("이미 존재합니다: {0}")]
     AlreadyExists(String),
     #[error("{0}")]
     InvalidInput(String),
     #[error("{0}")]
     InvalidState(String),
-    #[error("음원이 지워진 회의라 {stage} 단계를 다시 할 수 없다")]
+    #[error("음원이 삭제된 회의이므로 {} 단계를 다시 처리할 수 없습니다", stage.label_ko())]
     AudioDeleted { stage: Stage },
     #[error(transparent)]
     Connector(#[from] crate::connector::ConnectorError),
@@ -56,7 +56,7 @@ pub enum Error {
     Audio(String),
     #[error("색인 오류: {0}")]
     Index(#[from] rusqlite::Error),
-    #[error("휴지통으로 보내지 못했다({}): {message}", path.display())]
+    #[error("휴지통으로 이동하지 못했습니다({}): {message}", path.display())]
     Trash { path: PathBuf, message: String },
 }
 

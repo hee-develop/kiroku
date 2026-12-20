@@ -99,7 +99,7 @@ def main():
     parser.add_argument("--embedding-model", default=os.environ.get("KIROKU_TEST_EMBEDDING_MODEL"))
     parser.add_argument("--connector-dir", default=str(HERE))
     parser.add_argument("--data-dir", default=os.environ.get("KIROKU_TEST_DATA_DIR"),
-                        help="런타임이 준비된 데이터 폴더. 없으면 임시 폴더에서 install 부터 진행한다")
+                        help="런타임이 준비된 데이터 폴더. 없으면 임시 폴더에서 install부터 진행한다")
     parser.add_argument("--skip-install", action="store_true")
     args = parser.parse_args()
     connector_dir = Path(args.connector_dir).resolve()
@@ -129,17 +129,17 @@ def main():
         expect(runtime_item["installable"] is True, "runtime installable")
         before = sorted(str(p) for p in data_dir.rglob("*"))
         client.request({"type": "check", "config": config})
-        expect(before == sorted(str(p) for p in data_dir.rglob("*")), "check 가 데이터 폴더를 바꾸지 않음")
+        expect(before == sorted(str(p) for p in data_dir.rglob("*")), "check가 데이터 폴더를 바꾸지 않음")
         out_path = str(scratch / "none.json")
         reply, _ = client.request({"type": "job", "capability": "diarization", "input": {"audio_path": args.audio},
                                    "options": {}, "output_path": out_path, "config": config})
-        expect(reply["type"] == "error" and reply["code"] == "not_ready", "준비 전 job 은 not_ready", reply.get("code"))
+        expect(reply["type"] == "error" and reply["code"] == "not_ready", "준비 전 job은 not_ready", reply.get("code"))
         reply, _ = client.request({"type": "frobnicate"})
-        expect(reply["type"] == "error" and reply["code"] == "unsupported", "모르는 type 은 unsupported")
+        expect(reply["type"] == "error" and reply["code"] == "unsupported", "모르는 type은 unsupported")
 
 
     if not args.skip_install:
-        print("== install (runtime, 모델 %s)" % ("config 경로 사용" if config else "내려받기"))
+        print("== install (runtime, 모델 %s)" % ("config 경로 사용" if config else "다운로드"))
         keys = ["runtime"] + ([] if config else ["segmentation_model", "embedding_model"])
         started = time.monotonic()
         reply, progress = client.request({"type": "install", "keys": keys, "config": config})
@@ -154,7 +154,7 @@ def main():
     expect(isinstance(reply["model_id"], str) and "@" in reply["model_id"], "model_id", reply["model_id"])
     embedding_model_id = reply["model_id"]
     again, _ = client.request({"type": "check", "config": config})
-    expect(again["model_id"] == embedding_model_id, "model_id 가 호출마다 같음")
+    expect(again["model_id"] == embedding_model_id, "model_id가 호출마다 같음")
 
     print("== diarization")
     out_path = scratch / "diar.json"
@@ -164,7 +164,7 @@ def main():
     print("     소요 %.1f초, progress %d건" % (time.monotonic() - started, len(progress)))
     expect(reply["type"] == "result" and reply["output_path"] == str(out_path), "result 응답", reply)
     out = json.loads(out_path.read_text())
-    expect(reply["model_id"] == out["model_id"], "result.model_id 와 출력 일치")
+    expect(reply["model_id"] == out["model_id"], "result.model_id와 출력 일치")
     n = check_diarization(out, "기본")
     expect(4 <= n <= 8, "기본 설정 화자 4-8명", n)
     accuracy = weighted_accuracy(out["segments"], truth)
@@ -176,7 +176,7 @@ def main():
     reply, _ = client.request({"type": "job", "capability": "diarization", "input": {"audio_path": args.audio},
                                "options": {"num_speakers": 6}, "output_path": str(out6), "config": config})
     data6 = json.loads(out6.read_text())
-    expect(check_diarization(data6, "num_speakers=6") == 6, "num_speakers 6 을 주면 6명", data6["num_speakers"])
+    expect(check_diarization(data6, "num_speakers=6") == 6, "num_speakers 6을 주면 6명", data6["num_speakers"])
     print("     num_speakers=6 정확도 %.3f" % weighted_accuracy(data6["segments"], truth))
 
     print("== speaker_embedding")
@@ -188,11 +188,11 @@ def main():
                                       "input": {"audio_path": args.audio, "segments": segments},
                                       "options": {}, "output_path": str(emb_path), "config": config})
     print("     소요 %.1f초(구간 %d개)" % (time.monotonic() - started, len(segments)))
-    expect(reply["type"] == "result" and reply["model_id"] == embedding_model_id, "result.model_id 가 check 의 model_id 와 같음")
+    expect(reply["type"] == "result" and reply["model_id"] == embedding_model_id, "result.model_id가 check의 model_id와 같음")
     emb = json.loads(emb_path.read_text())
     expect(emb["schema"] == 1 and emb["capability"] == "speaker_embedding" and emb["normalized"] is True, "공통 필드")
     ids = Counter(v["id"] for v in emb["vectors"])
-    expect(set(ids) == {s["id"] for s in segments} and set(ids.values()) == {1}, "모든 id 가 한 번씩")
+    expect(set(ids) == {s["id"] for s in segments} and set(ids.values()) == {1}, "모든 id가 한 번씩")
     expect(emb["dim"] == 192, "dim 192", emb["dim"])
     real = [v for v in emb["vectors"] if v["vector"] is not None]
     lengths = [math.sqrt(sum(x * x for x in v["vector"])) for v in real]
@@ -209,14 +209,14 @@ def main():
     expect(reply["type"] == "error" and reply["code"] == "invalid_input", "없는 오디오는 invalid_input", reply.get("code"))
     reply, _ = client.request({"type": "job", "capability": "transcription", "input": {"audio_path": args.audio},
                                "options": {}, "output_path": str(scratch / "x.json"), "config": config})
-    expect(reply["type"] == "error" and reply["code"] == "unsupported", "모르는 capability 는 unsupported", reply.get("code"))
+    expect(reply["type"] == "error" and reply["code"] == "unsupported", "모르는 capability는 unsupported", reply.get("code"))
     bad_config = dict(config, embedding_model_path=str(scratch / "nope.onnx"))
     reply, _ = client.request({"type": "check", "config": bad_config})
     item = next(i for i in reply["items"] if i["key"] == "embedding_model")
     expect(reply["ready"] is False and item["ok"] is False and item["installable"] is False, "config 경로가 없으면 installable false")
     reply, _ = client.request({"type": "job", "capability": "diarization", "input": {"audio_path": args.audio},
                                "options": {}, "output_path": str(scratch / "x.json"), "config": bad_config})
-    expect(reply["type"] == "error" and reply["code"] == "not_ready", "config 모델이 없으면 job 은 not_ready")
+    expect(reply["type"] == "error" and reply["code"] == "not_ready", "config 모델이 없으면 job은 not_ready")
 
     code = client.close()
     expect(code == 0, "shutdown 후 정상 종료", code)

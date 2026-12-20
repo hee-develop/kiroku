@@ -93,7 +93,7 @@ impl Kiroku {
     ) -> Result<WatchHandle> {
         let root = self.store.root().to_path_buf();
         std::fs::create_dir_all(&root)
-            .map_err(|e| Error::io(format!("저장 위치를 만들지 못했다({})", root.display()), e))?;
+            .map_err(|e| Error::io(format!("저장 위치를 만들지 못했습니다({})", root.display()), e))?;
         let canonical = root.canonicalize().unwrap_or_else(|_| root.clone());
         let (tx, rx) = mpsc::channel::<Affected>();
         let (root2, canon2) = (root.clone(), canonical.clone());
@@ -108,10 +108,10 @@ impl Kiroku {
                 }
             }
         })
-        .map_err(|e| Error::InvalidState(format!("파일 감시를 시작하지 못했다: {e}")))?;
+        .map_err(|e| Error::InvalidState(format!("파일 감시를 시작하지 못했습니다: {e}")))?;
         watcher
             .watch(&canonical, RecursiveMode::Recursive)
-            .map_err(|e| Error::InvalidState(format!("파일 감시를 시작하지 못했다: {e}")))?;
+            .map_err(|e| Error::InvalidState(format!("파일 감시를 시작하지 못했습니다: {e}")))?;
 
         let me = Arc::clone(self);
         let thread = std::thread::spawn(move || {

@@ -184,7 +184,7 @@ export function splitUtterance(t: Transcript, utteranceId: string, atChar: numbe
   const head = headRaw.trim();
   const tail = tailRaw.trim();
   if (head === "" || tail === "") {
-    throw new MockCommandError("invalid_input", "나눈 앞뒤 문장이 모두 비어 있지 않아야 합니다.");
+    throw new MockCommandError("invalid_input", "나눈 앞뒤 문장은 모두 비어 있을 수 없습니다.");
   }
   const sameAsRaw = u.raw_text != null && u.raw_text === u.text;
   const wordStart = sameAsRaw ? opts.wordStartSec : undefined;

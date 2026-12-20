@@ -94,7 +94,7 @@ impl ListFilter {
         use chrono::{Local, NaiveDate, TimeZone};
         let parse = |s: &str| {
             NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").map_err(|_| {
-                crate::error::Error::InvalidInput(format!("날짜는 YYYY-MM-DD 형식이어야 한다: {s}"))
+                crate::error::Error::InvalidInput(format!("날짜는 YYYY-MM-DD 형식이어야 합니다: {s}"))
             })
         };
         let at = |d: NaiveDate, end: bool| {
@@ -109,7 +109,7 @@ impl ListFilter {
                 .earliest()
                 .map(|t| t.fixed_offset())
                 .ok_or_else(|| {
-                    crate::error::Error::InvalidInput(format!("현지 시각으로 바꾸지 못했다: {d}"))
+                    crate::error::Error::InvalidInput(format!("현지 시각으로 변환하지 못했습니다: {d}"))
                 })
         };
         Ok(ListFilter {
@@ -298,7 +298,7 @@ impl Index {
     pub fn open(path: &Path) -> Result<(Index, bool)> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| {
-                crate::error::Error::io(format!("폴더를 만들지 못했다({})", parent.display()), e)
+                crate::error::Error::io(format!("폴더를 만들지 못했습니다({})", parent.display()), e)
             })?;
         }
         let conn = Connection::open(path)?;
@@ -370,7 +370,7 @@ impl Index {
                 let alive = other_path.join(MEETING_FILE).is_file();
                 if alive && other_mtime >= s.meeting_modified_ns {
                     warnings.push(format!(
-                        "같은 id의 회의 폴더가 둘이다. 나중에 고친 {}를 쓰고 {}는 무시한다",
+                        "같은 ID의 회의 폴더가 중복되었습니다. 더 최근에 수정된 {} 경로를 사용하고 {} 경로는 무시합니다",
                         other_path.display(),
                         s.path.display()
                     ));
@@ -382,7 +382,7 @@ impl Index {
                 }
                 if alive {
                     warnings.push(format!(
-                        "같은 id의 회의 폴더가 둘이다. 나중에 고친 {}를 쓰고 {}는 무시한다",
+                        "같은 ID의 회의 폴더가 중복되었습니다. 더 최근에 수정된 {} 경로를 사용하고 {} 경로는 무시합니다",
                         s.path.display(),
                         other_path.display()
                     ));
@@ -434,7 +434,7 @@ impl Index {
                                 (existing.path.clone(), s.path.clone())
                             };
                         warnings.push(format!(
-                            "같은 id의 회의 폴더가 둘이다. 나중에 고친 {}를 쓰고 {}는 무시한다",
+                            "같은 ID의 회의 폴더가 중복되었습니다. 더 최근에 수정된 {} 경로를 사용하고 {} 경로는 무시합니다",
                             winner.display(),
                             loser.display()
                         ));

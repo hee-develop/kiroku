@@ -16,7 +16,7 @@ impl KeepAwake {
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn()
-                .map_err(|e| eprintln!("잠들기 방지를 켜지 못했습니다: {e}"))
+                .map_err(|e| eprintln!("절전 방지를 켜지 못했습니다: {e}"))
                 .ok();
             KeepAwake { child }
         }

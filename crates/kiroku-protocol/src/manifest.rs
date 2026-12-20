@@ -24,6 +24,14 @@ impl Capability {
             Capability::SpeakerEmbedding => "speaker_embedding",
         }
     }
+
+    pub fn label_ko(self) -> &'static str {
+        match self {
+            Capability::Transcription => "전사",
+            Capability::Diarization => "화자 분리",
+            Capability::SpeakerEmbedding => "화자 임베딩",
+        }
+    }
 }
 
 impl std::fmt::Display for Capability {

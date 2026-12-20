@@ -118,7 +118,7 @@ where
             |e| eprintln!("오디오 입력 오류: {e}"),
             None,
         )
-        .map_err(|e| InputError(format!("입력을 열지 못했습니다(마이크 권한을 확인해 주세요): {e}")))
+        .map_err(|e| InputError(format!("오디오 입력을 열지 못했습니다(마이크 권한을 확인해 주세요): {e}")))
 }
 
 impl InputSession for CpalSession {
@@ -166,7 +166,7 @@ impl InputSession for CpalSession {
                 let _ = thread.join();
                 Err(e)
             }
-            Err(_) => Err(InputError("입력 스레드가 시작 중에 끝났습니다.".into())),
+            Err(_) => Err(InputError("입력 스레드가 시작 도중 종료되었습니다.".into())),
         }
     }
 }
@@ -277,7 +277,7 @@ impl InputSession for SamplesBackend {
             }
             Pace::Looped { speed } => {
                 if self.samples.is_empty() {
-                    return Err(InputError("흘릴 표본이 없습니다.".into()));
+                    return Err(InputError("전달할 오디오 샘플이 없습니다.".into()));
                 }
                 let stop = Arc::new(AtomicBool::new(false));
                 let flag = Arc::clone(&stop);

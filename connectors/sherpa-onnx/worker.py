@@ -13,7 +13,7 @@ import sys
 import threading
 import wave
 
-# 규약 메시지 전용 출력. sherpa-onnx 가 fd 1 에 쓰는 로그가 규약 메시지에 섞이면 본체가 읽지 못한다
+# 규약 메시지 전용 출력. sherpa-onnx가 fd 1에 쓰는 로그가 규약 메시지에 섞이면 본체가 읽지 못한다
 REAL_STDOUT = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
 
@@ -47,7 +47,7 @@ def read_wav(path):
     except (wave.Error, EOFError, OSError) as exc:
         raise ConnectorError("invalid_input", "WAV 파일을 읽지 못했습니다: %s" % exc)
     if (rate, width, channels) != (SAMPLE_RATE, 2, 1):
-        raise ConnectorError("invalid_input", "16kHz 모노 16비트 WAV 가 필요합니다(받은 값: %s Hz, %s 채널, %s 바이트)" % (rate, channels, width))
+        raise ConnectorError("invalid_input", "16kHz 모노 16비트 WAV가 필요합니다(입력: %sHz, %s채널, %s바이트)" % (rate, channels, width))
     return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
 
@@ -68,7 +68,7 @@ def diarize(request, cfg):
     options = request.get("options") or {}
     num_speakers = options.get("num_speakers")
     if num_speakers is not None and (isinstance(num_speakers, bool) or not isinstance(num_speakers, int) or num_speakers < 1):
-        raise ConnectorError("invalid_input", "num_speakers 는 1 이상의 정수여야 합니다")
+        raise ConnectorError("invalid_input", "num_speakers는 1 이상의 정수여야 합니다")
     samples = read_wav(request["input"]["audio_path"])
     seg_path, _ = common.model_path("segmentation_model", cfg)
     emb_path, _ = common.model_path("embedding_model", cfg)
@@ -113,18 +113,18 @@ def diarize(request, cfg):
 
 def parse_segments(raw):
     if not isinstance(raw, list):
-        raise ConnectorError("invalid_input", "input.segments 는 배열이어야 합니다")
+        raise ConnectorError("invalid_input", "input.segments는 배열이어야 합니다")
     seen = set()
     parsed = []
     for item in raw:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
-            raise ConnectorError("invalid_input", "segments 의 각 항목에는 문자열 id 가 필요합니다")
+            raise ConnectorError("invalid_input", "segments의 각 항목에는 문자열 id가 필요합니다")
         start, end = item.get("start"), item.get("end")
         numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (start, end))
         if not numeric or start < 0 or end < start:
-            raise ConnectorError("invalid_input", "구간 %s 의 시작과 끝이 올바르지 않습니다" % item["id"])
+            raise ConnectorError("invalid_input", "구간 시작과 끝이 올바르지 않습니다(id: %s)" % item["id"])
         if item["id"] in seen:
-            raise ConnectorError("invalid_input", "구간 id 가 중복되었습니다: %s" % item["id"])
+            raise ConnectorError("invalid_input", "구간 id가 중복되었습니다: %s" % item["id"])
         seen.add(item["id"])
         parsed.append((item["id"], float(start), float(end)))
     return parsed
@@ -165,7 +165,7 @@ def embed(request, cfg):
         fraction = (index + 1) / len(segments)
         if fraction - last >= 0.02:
             last = fraction
-            send({"type": "progress", "id": request["id"], "fraction": min(fraction, 0.99), "message": "화자 벡터 추출 중"})
+            send({"type": "progress", "id": request["id"], "fraction": min(fraction, 0.99), "message": "화자 임베딩 추출 중"})
     return {
         "schema": 1,
         "capability": "speaker_embedding",

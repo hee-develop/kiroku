@@ -59,13 +59,13 @@ def download(url, target, expected_bytes, expected_sha256, on_progress):
                 on_progress(done / total if total else None)
     except OSError as exc:
         part.unlink(missing_ok=True)
-        raise ConnectorError("runtime_failed", "내려받기에 실패했습니다: %s" % exc, True)
+        raise ConnectorError("runtime_failed", "다운로드에 실패했습니다: %s" % exc, True)
     if expected_bytes and part.stat().st_size != expected_bytes:
         part.unlink()
-        raise ConnectorError("runtime_failed", "내려받은 파일의 크기가 예상과 다릅니다", True)
+        raise ConnectorError("runtime_failed", "다운로드한 파일의 크기가 예상과 다릅니다", True)
     if expected_sha256 and common.file_sha256(part) != expected_sha256:
         part.unlink()
-        raise ConnectorError("runtime_failed", "내려받은 파일의 해시가 예상과 다릅니다", False)
+        raise ConnectorError("runtime_failed", "다운로드한 파일의 해시가 예상과 다릅니다", False)
     os.replace(part, target)
 
 
@@ -116,14 +116,14 @@ def handle_install(request):
     request_id = request["id"]
     keys = request.get("keys")
     if not isinstance(keys, list) or not keys:
-        raise ConnectorError("invalid_input", "keys 는 비어 있지 않은 배열이어야 합니다")
+        raise ConnectorError("invalid_input", "keys는 비어 있지 않은 배열이어야 합니다")
     unknown = [k for k in keys if k not in ("runtime", "segmentation_model", "embedding_model")]
     if unknown:
         raise ConnectorError("invalid_input", "알 수 없는 항목입니다: %s" % ", ".join(map(str, unknown)))
     cfg = common.read_config(request.get("config"))
     for key in keys:
         if key != "runtime" and common.model_path(key, cfg)[1]:
-            raise ConnectorError("invalid_input", "config 로 경로를 지정한 모델은 자동으로 설치할 수 없습니다")
+            raise ConnectorError("invalid_input", "config로 경로를 지정한 모델은 자동으로 설치할 수 없습니다")
     progress = Progress(request_id)
     for index, key in enumerate(keys):
         label = "런타임" if key == "runtime" else common.MODELS[key]["label"]
@@ -133,7 +133,7 @@ def handle_install(request):
         else:
             def on_progress(fraction, index=index, label=label):
                 overall = None if fraction is None else (index + fraction) / len(keys)
-                progress.report(overall, "%s 내려받는 중" % label)
+                progress.report(overall, "%s 다운로드 중" % label)
             install_model(key, on_progress)
     send({"type": "install_result", "id": request_id, "ok": True})
 
@@ -153,7 +153,7 @@ def handle_job(request):
         raise ConnectorError("invalid_input", "오디오 파일을 찾을 수 없습니다: %s" % audio_path)
     output_path = request.get("output_path")
     if not isinstance(output_path, str) or not os.path.isabs(output_path):
-        raise ConnectorError("invalid_input", "output_path 는 절대 경로여야 합니다")
+        raise ConnectorError("invalid_input", "output_path는 절대 경로여야 합니다")
 
     worker = subprocess.Popen(common.uv_command(offline=True), env=common.uv_env(),
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None)
@@ -175,7 +175,7 @@ def handle_job(request):
         worker.stdin.close()
         code = worker.wait()
     if not final:
-        raise ConnectorError("runtime_failed", "작업 프로그램이 결과 없이 끝났습니다(종료 코드 %s)" % code, True)
+        raise ConnectorError("runtime_failed", "작업 프로세스가 결과 없이 종료되었습니다(종료 코드 %s)" % code, True)
 
 
 HANDLERS = {"check": handle_check, "install": handle_install, "job": handle_job}
@@ -195,7 +195,7 @@ def main():
                 raise ValueError
             request_id = request.get("id")
         except ValueError:
-            send_error(None, "invalid_input", "JSON 객체가 아닌 줄을 받았습니다")
+            send_error(None, "invalid_input", "JSON 객체가 아닌 입력을 받았습니다")
             continue
         kind = request.get("type")
         if kind == "shutdown":

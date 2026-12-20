@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kiroku 커넥터 규약 수준 시험. 사용법은 README.md 의 "시험" 절 참고."""
+"""kiroku 커넥터 규약 수준 시험. 사용법은 README.md의 "시험" 절 참고."""
 import argparse
 import hashlib
 import json
@@ -63,7 +63,7 @@ class Connector:
         while True:
             m = self.recv(timeout)
             if m.get("id") != msg.get("id"):
-                raise AssertionError(f"id 가 다르다: {m}")
+                raise AssertionError(f"id가 다르다: {m}")
             if m["type"] == "progress":
                 progress.append(m)
                 if on_progress and on_progress(m):
@@ -96,7 +96,7 @@ def validate_transcription(path, expected_duration, expect_terms_used=None):
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
     check("출력: schema, capability, model_id", d.get("schema") == 1 and d.get("capability") == "transcription" and str(d.get("model_id", "")).startswith("whisper.cpp/"), str(d.get("model_id")))
-    check("출력: word_separator 가 공백", d.get("word_separator") == " ")
+    check("출력: word_separator가 공백", d.get("word_separator") == " ")
     segs = d["segments"]
     check(f"출력: 세그먼트 15개 이상 (실제 {len(segs)})", len(segs) >= 15)
     check("출력: duration_sec 약 136", abs(d["duration_sec"] - expected_duration) < 1.0, str(d["duration_sec"]))
@@ -127,8 +127,8 @@ def main():
     ap.add_argument("--audio", required=True)
     ap.add_argument("--model", required=True, help="ggml 모델 파일의 절대 경로")
     ap.add_argument("--binary", default=os.path.join(ROOT, "target", "release", "kiroku-connector-whisper-cpp"))
-    ap.add_argument("--whisper-cli", default=None, help="config.binary_path 로 넘길 whisper-cli 경로(없으면 자동 탐색)")
-    ap.add_argument("--names-audio", default=None, help="Zephyrix, Quillbase, Noctivane, Kiroku, Heka 를 한글 발음으로 여러 번 말하는 음성. 주면 terms 반영 시험을 한다")
+    ap.add_argument("--whisper-cli", default=None, help="config.binary_path로 넘길 whisper-cli 경로(없으면 자동 탐색)")
+    ap.add_argument("--names-audio", default=None, help="Zephyrix, Quillbase, Noctivane, Kiroku, Heka를 한글 발음으로 여러 번 말하는 음성. 주면 terms 반영 시험을 한다")
     ap.add_argument("--truth", default=None, help="발화 경계 [시작, 끝, 목소리] 목록 JSON. 주면 발화 첫 단어의 시작 시각 오차를 본다")
     ap.add_argument("--skip-install", action="store_true")
     ap.add_argument("--skip-install-sh", action="store_true")
@@ -188,7 +188,7 @@ def main():
     check("job(긴 terms): 실패하지 않음", res["type"] == "result", json.dumps(res, ensure_ascii=False))
     if res["type"] == "result":
         d3 = validate_transcription(out3, 136.0)
-        check(f"job(긴 terms): terms_used 가 0보다 크고 5000보다 작음 ({d3['terms_used']})", 0 < d3["terms_used"] < 5000)
+        check(f"job(긴 terms): terms_used가 0보다 크고 5000보다 작음 ({d3['terms_used']})", 0 < d3["terms_used"] < 5000)
 
     if args.names_audio:
         print("== terms 반영 (표기가 목록을 따르는지)")
@@ -243,7 +243,7 @@ def main():
     r, _ = conn.request({"type": "check", "id": "f9", "config": {"binary_path": os.path.join(work, "no-cli")}}, 60)
     check("런타임 없음: ok false, installable false, 안내 문구", r["items"][0]["ok"] is False and r["items"][0]["installable"] is False and "brew install" in r["items"][0]["detail"])
     code = conn.shutdown()
-    check("shutdown 으로 종료 코드 0", code == 0, str(code))
+    check("shutdown으로 종료 코드 0", code == 0, str(code))
 
     if not args.skip_install:
         print("== install (tiny, 이어받기)")
@@ -272,14 +272,14 @@ def install_test(args, work):
     res, prog = conn.request({"type": "install", "id": "i1", "keys": ["model"], "config": cfg}, 300, on_progress=lambda m: m["fraction"] is not None and m["fraction"] >= 0.25)
     part_size = os.path.getsize(part) if os.path.exists(part) else -1
     conn.kill()
-    check(f"중간에 끊으면 .part 만 남음 ({part_size} 바이트)", part_size > 0 and not os.path.exists(final))
+    check(f"중간에 끊으면 .part만 남음 ({part_size}바이트)", part_size > 0 and not os.path.exists(final))
     conn = Connector([args.binary], ROOT, data, os.path.join(work, "stderr-install2.log"))
     res, prog = conn.request({"type": "install", "id": "i2", "keys": ["model"], "config": cfg}, 600)
     check("재시작 후 install_result ok", res["type"] == "install_result" and res["ok"] is True, json.dumps(res, ensure_ascii=False))
     log = conn.stderr_text()
     check("이어받기 로그", "이어받기" in log, log[-200:])
     first = next((p["fraction"] for p in prog if p["fraction"] is not None), 1)
-    check(f"이어받은 첫 진행률이 0 보다 큼 ({first:.2f})", first > 0.1)
+    check(f"이어받은 첫 진행률이 0보다 큼 ({first:.2f})", first > 0.1)
     check("완료 후 .part 없음, 최종 파일 있음", os.path.exists(final) and not os.path.exists(part))
     size = os.path.getsize(final)
     etag = None
@@ -292,9 +292,9 @@ def install_test(args, work):
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     if etag:
-        check(f"sha256 이 서버 값과 같음 ({size} 바이트)", h.hexdigest() == etag, f"{h.hexdigest()} != {etag}")
+        check(f"sha256이 서버 값과 같음 ({size}바이트)", h.hexdigest() == etag, f"{h.hexdigest()} != {etag}")
     else:
-        print(f"확인 못 함  서버 sha256 을 얻지 못했다 (크기 {size}, sha256 {h.hexdigest()})")
+        print(f"확인 못 함  서버 sha256을 얻지 못했다 (크기 {size}, sha256 {h.hexdigest()})")
     r, _ = conn.request({"type": "check", "id": "i3", "config": cfg}, 60)
     check("install 후: model 항목 ok, model_id", r["items"][1]["ok"] is True and r["model_id"] == "whisper.cpp/ggml-tiny", json.dumps(r, ensure_ascii=False))
     res, prog = conn.request({"type": "install", "id": "i4", "keys": ["model"], "config": cfg}, 60)
@@ -319,7 +319,7 @@ def install_sh_test(args, work, audio, cfg):
     os.makedirs(data)
     conn = Connector(command, folder, data, os.path.join(work, "stderr-installed.log"))
     h = conn.hello
-    check("설치본: hello 가 선언 파일과 일치", h["name"] == manifest["name"] and h["version"] == manifest["version"] and h["protocol"] == manifest["protocol"] and h["capabilities"] == manifest["capabilities"] and h["audio"] == manifest["audio"])
+    check("설치본: hello가 선언 파일과 일치", h["name"] == manifest["name"] and h["version"] == manifest["version"] and h["protocol"] == manifest["protocol"] and h["capabilities"] == manifest["capabilities"] and h["audio"] == manifest["audio"])
     out_path = os.path.join(work, "out-installed.json")
     res, _ = run_job(conn, "s1", audio, out_path, {"language": "ko"}, cfg)
     check("설치본: job 성공", res["type"] == "result", json.dumps(res, ensure_ascii=False))

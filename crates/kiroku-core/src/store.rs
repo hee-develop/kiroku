@@ -74,7 +74,7 @@ pub fn validate_project_name(name: &str) -> Result<()> {
         || name.chars().any(|c| c == '/' || c.is_control());
     if bad || name.trim() != name {
         return Err(Error::InvalidInput(format!(
-            "프로젝트 이름으로 쓸 수 없다: {name:?}"
+            "프로젝트 이름으로 사용할 수 없습니다: {name:?}"
         )));
     }
     Ok(())
@@ -105,7 +105,7 @@ impl Store {
 
     pub fn ensure_project(&self, name: &str) -> Result<PathBuf> {
         let dir = self.project_dir(name)?;
-        fs::create_dir_all(&dir).ctx("프로젝트 폴더를 만들지 못했다", &dir)?;
+        fs::create_dir_all(&dir).ctx("프로젝트 폴더를 만들지 못했습니다", &dir)?;
         Ok(dir)
     }
 
@@ -117,7 +117,7 @@ impl Store {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
             Err(e) => {
                 return Err(Error::io(
-                    format!("저장 위치를 읽지 못했다({})", self.root.display()),
+                    format!("저장 위치를 읽지 못했습니다({})", self.root.display()),
                     e,
                 ))
             }
@@ -178,7 +178,7 @@ impl Store {
         let path = dir.join(MEETING_FILE);
         if !path.is_file() {
             return Err(Error::NotFound(format!(
-                "회의 폴더가 아니다: {}",
+                "회의 폴더가 아닙니다: {}",
                 dir.display()
             )));
         }
@@ -208,7 +208,7 @@ impl Store {
         let path = self.transcript_path(dir);
         if !path.is_file() {
             return Err(Error::NotFound(format!(
-                "transcript.json이 없다: {}",
+                "transcript.json 파일이 없습니다: {}",
                 dir.display()
             )));
         }
@@ -242,7 +242,7 @@ impl Store {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(e) => {
                 return Err(Error::io(
-                    format!("수정 기록을 읽지 못했다({})", path.display()),
+                    format!("수정 기록을 읽지 못했습니다({})", path.display()),
                     e,
                 ))
             }
@@ -298,7 +298,7 @@ impl Store {
     pub fn person_for_name(&self, name: &str) -> Result<Person> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(Error::InvalidInput("사람 이름이 비어 있다".into()));
+            return Err(Error::InvalidInput("사람 이름이 비어 있습니다".into()));
         }
         if let Some(p) = self.find_person_by_name(name) {
             return Ok(p);

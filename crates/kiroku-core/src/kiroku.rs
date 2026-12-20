@@ -228,7 +228,7 @@ impl Kiroku {
     pub fn create_project(&self, name: &str) -> Result<ProjectSummary> {
         let dir = self.store.project_dir(name)?;
         if dir.exists() {
-            return Err(Error::AlreadyExists(format!("프로젝트 {name}")));
+            return Err(Error::AlreadyExists(format!("프로젝트 '{name}'")));
         }
         self.store.ensure_project(name)?;
         Ok(ProjectSummary {
@@ -249,7 +249,7 @@ impl Kiroku {
                 self.reindex()?;
             }
         }
-        Err(Error::NotFound(format!("회의를 찾을 수 없다: {id}")))
+        Err(Error::NotFound(format!("회의를 찾을 수 없습니다: {id}")))
     }
 
     /// 끝나지 않은 회의: 녹음이 끝났고 전사가 실패하지 않았으며 `pending`이나 `running`인 단계가 남은 회의.
@@ -329,7 +329,7 @@ impl Kiroku {
             Ok(())
         } else {
             Err(Error::NotFound(format!(
-                "회의 폴더가 아니다: {}",
+                "회의 폴더가 아닙니다: {}",
                 dir.display()
             )))
         }

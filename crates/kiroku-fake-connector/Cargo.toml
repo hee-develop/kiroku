@@ -3,7 +3,7 @@ name = "kiroku-fake-connector"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "시험용 가짜 커넥터. 규약을 따르며 실패, 지연, 잘못된 결과를 흉내 낸다"
+description = "테스트용 가짜 커넥터입니다. 규약을 따르며 실패, 지연, 잘못된 결과를 재현합니다."
 publish = false
 
 [dependencies]

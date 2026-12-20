@@ -36,30 +36,30 @@ fn main() {
     let wav = PathBuf::from(args.next().expect("입력 WAV 경로"));
     let root = PathBuf::from(args.next().expect("저장 위치"));
     let paths = Paths::from_env();
-    let mut settings = kiroku_core::model::Settings::load(&paths).expect("설정을 읽지 못했다");
+    let mut settings = kiroku_core::model::Settings::load(&paths).expect("설정을 읽지 못했습니다");
     settings.data_root = root;
     let patched = paths.app_dir.join("settings.json");
     assert!(
         std::env::var_os("KIROKU_APP_DIR").is_some(),
-        "KIROKU_APP_DIR 없이 실행하면 사용자의 실제 설정을 건드린다: {}",
+        "KIROKU_APP_DIR 없이 실행하면 사용자의 실제 설정을 건드립니다: {}",
         patched.display()
     );
-    settings.save(&paths).expect("설정을 쓰지 못했다");
-    let backend = SamplesBackend::from_wav(&wav, Pace::Instant).expect("WAV를 읽지 못했다");
+    settings.save(&paths).expect("설정을 저장하지 못했습니다");
+    let backend = SamplesBackend::from_wav(&wav, Pace::Instant).expect("WAV를 읽지 못했습니다");
     let service = Service::new(paths, RunOptions::default(), Arc::new(PrintHost), Arc::new(backend))
-        .expect("서비스를 열지 못했다");
+        .expect("서비스를 열지 못했습니다");
     let report = service.startup();
     eprintln!("시작: {report:?}");
-    let state = service.start_recording().expect("녹음을 시작하지 못했다");
+    let state = service.start_recording().expect("녹음을 시작하지 못했습니다");
     eprintln!("녹음 시작: {}", state.meeting_id);
-    let summary = service.stop_recording().expect("녹음을 끝내지 못했다");
+    let summary = service.stop_recording().expect("녹음을 종료하지 못했습니다");
     eprintln!("녹음 끝: 길이 {:?}초", summary.duration_sec);
     let began = Instant::now();
     while service.pending_jobs() > 0 {
         std::thread::sleep(Duration::from_millis(500));
     }
     eprintln!("처리 시간: {:.1}초", began.elapsed().as_secs_f64());
-    let detail = service.get_meeting(&summary.id).expect("회의를 읽지 못했다");
+    let detail = service.get_meeting(&summary.id).expect("회의를 읽지 못했습니다");
     let json = serde_json::to_value(&detail).unwrap();
     println!("status={} provisional={}", json["summary"]["status"], json["provisional"]);
     println!("steps={}", json["summary"]["steps"]);

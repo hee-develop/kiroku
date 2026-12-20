@@ -18,7 +18,7 @@ use serde_json::json;
 #[derive(Parser)]
 #[command(name = "kiroku", version, about = "회의록 코어 명령줄 도구")]
 struct Cli {
-    /// 결과를 JSON으로 낸다
+    /// 결과를 JSON 형식으로 출력합니다
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
@@ -27,7 +27,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 파일에서 회의를 만들고 처리까지 한다
+    /// 오디오 파일로 회의를 생성하고 처리합니다
     Import {
         file: PathBuf,
         #[arg(long)]
@@ -36,18 +36,18 @@ enum Command {
         title: Option<String>,
         #[arg(long)]
         language: Option<String>,
-        /// 회의만 만들고 처리는 하지 않는다
+        /// 회의만 생성하고 처리는 하지 않습니다
         #[arg(long)]
         no_process: bool,
     },
-    /// 처리를 진행한다
+    /// 회의를 처리합니다
     Process {
         meeting: PathBuf,
         /// transcription, diarization, embedding, merge
         #[arg(long)]
         from: Option<String>,
     },
-    /// 색인에서 회의 목록을 낸다
+    /// 색인에서 회의 목록을 출력합니다
     List {
         #[arg(long)]
         project: Option<String>,
@@ -58,41 +58,41 @@ enum Command {
         #[arg(long)]
         to: Option<String>,
     },
-    /// 회의의 상태와 발화를 낸다
+    /// 회의 상태와 발화 내용을 출력합니다
     Show { meeting: PathBuf },
-    /// 내보낸 글을 표준 출력에 낸다
+    /// 회의록을 지정한 형식으로 표준 출력합니다
     Export {
         meeting: PathBuf,
         /// md 또는 txt
         #[arg(long)]
         format: String,
     },
-    /// 색인을 전체 다시 만든다
+    /// 전체 색인을 다시 생성합니다
     Reindex,
-    /// 커넥터 점검과 설치
+    /// 커넥터를 점검하고 설치합니다
     Connectors {
         #[command(subcommand)]
         command: ConnectorsCommand,
     },
-    /// 회의록 수정
+    /// 회의록을 수정합니다
     Edit {
         #[command(subcommand)]
         command: EditCommand,
     },
-    /// 음원을 지운다
+    /// 음원을 삭제합니다
     DeleteAudio { meeting: PathBuf },
-    /// 회의를 지운다
+    /// 회의를 삭제합니다
     Delete { meeting: PathBuf },
 }
 
 #[derive(Subcommand)]
 enum ConnectorsCommand {
-    /// 설정된 커넥터마다 준비 점검 결과를 낸다
+    /// 설정된 커넥터의 준비 상태를 점검합니다
     Check,
-    /// 빠진 항목을 설치한다
+    /// 누락된 항목을 설치합니다
     Install {
         name: String,
-        /// 설치할 항목. 없으면 설치할 수 있는 빠진 항목 전부
+        /// 설치할 항목입니다. 지정하지 않으면 설치 가능한 누락 항목을 모두 설치합니다
         #[arg(long = "key")]
         keys: Vec<String>,
     },
@@ -100,46 +100,41 @@ enum ConnectorsCommand {
 
 #[derive(Subcommand)]
 enum EditCommand {
-    /// 문장 고치기
+    /// 문장을 수정합니다
     Text {
         meeting: PathBuf,
         utterance: String,
         text: String,
     },
-    /// 문장의 화자 바꾸기
+    /// 문장의 화자를 변경합니다
     Speaker {
         meeting: PathBuf,
         utterance: String,
         speaker: String,
     },
-    /// 화자 이름 바꾸기(빈 이름이면 연결을 끊는다)
+    /// 화자 이름을 변경합니다(빈 이름이면 연결을 해제합니다)
     RenameSpeaker {
         meeting: PathBuf,
         speaker: String,
         name: String,
     },
-    /// 문장 나누기
+    /// 문장을 나눕니다
     Split {
         meeting: PathBuf,
         utterance: String,
         at_char: usize,
     },
-    /// 화자 확인함
+    /// 화자 확인 상태를 설정합니다
     Review {
         meeting: PathBuf,
-        /// 확인함을 취소한다
+        /// 화자 확인을 취소합니다
         #[arg(long)]
         unset: bool,
     },
 }
 
 fn stage_name(s: Stage) -> &'static str {
-    match s {
-        Stage::Transcription => "전사",
-        Stage::Diarization => "화자분리",
-        Stage::Embedding => "화자 임베딩",
-        Stage::Merge => "결합",
-    }
+    s.label_ko()
 }
 
 fn state_name(s: StageState) -> &'static str {
@@ -173,7 +168,7 @@ fn resolve_meeting(k: &Kiroku, arg: &Path) -> Result<PathBuf, Error> {
     match arg.to_str().map(|id| k.meeting_dir_by_id(id)) {
         Some(Ok(p)) => Ok(p),
         _ => Err(Error::NotFound(format!(
-            "회의 폴더가 아니다: {}",
+            "회의 폴더가 아닙니다: {}",
             arg.display()
         ))),
     }
@@ -243,7 +238,7 @@ fn run_process(k: &Kiroku, dir: &Path, from: Option<Stage>, json: bool) -> Resul
 
 fn print_list(list: &[MeetingSummary]) {
     if list.is_empty() {
-        println!("회의가 없다");
+        println!("회의가 없습니다");
         return;
     }
     for s in list {
@@ -309,7 +304,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 .map(|f| {
                     Stage::parse(&f).ok_or_else(|| {
                         Error::InvalidInput(format!(
-                            "모르는 단계다: {f}(transcription, diarization, embedding, merge)"
+                            "모르는 단계입니다: {f} (transcription, diarization, embedding, merge)"
                         ))
                     })
                 })
@@ -361,9 +356,9 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
             println!(
                 "화자 확인: {}",
                 if m.review.speakers_reviewed {
-                    "함"
+                    "완료"
                 } else {
-                    "안 함"
+                    "미완료"
                 }
             );
             for s in Stage::ALL {
@@ -392,7 +387,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                     );
                 }
             } else if let Some(prov) = &view.provisional {
-                println!("\n(임시 보기: 결합 전의 전사 결과)");
+                println!("\n(임시 보기: 결합 전 전사 결과)");
                 for u in prov {
                     println!("[{}] {}: {}", clock(u.start), u.id, u.text);
                 }
@@ -401,7 +396,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
         Command::Export { meeting, format } => {
             let dir = resolve_meeting(&k, &meeting)?;
             let f = ExportFormat::parse(&format)
-                .ok_or_else(|| Error::InvalidInput(format!("형식은 md 또는 txt다: {format}")))?;
+                .ok_or_else(|| Error::InvalidInput(format!("형식은 md 또는 txt여야 합니다: {format}")))?;
             let text = k.export(&dir, f)?;
             if json {
                 print_json(&json!({"format": format, "text": text}));
@@ -415,7 +410,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 print_json(&r);
             } else {
                 println!(
-                    "회의 {}개를 색인했다(읽을 수 없는 것 {}개)",
+                    "회의 {}개를 색인했습니다(읽을 수 없는 회의 {}개)",
                     r.meetings, r.unreadable
                 );
                 for w in &r.warnings {
@@ -437,13 +432,9 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 if json {
                     continue;
                 }
-                let cap = match c.capability {
-                    kiroku_protocol::Capability::Transcription => "전사",
-                    kiroku_protocol::Capability::Diarization => "화자분리",
-                    kiroku_protocol::Capability::SpeakerEmbedding => "화자 임베딩",
-                };
+                let cap = c.capability.label_ko();
                 match (&c.connector, &c.report, &c.error) {
-                    (None, _, _) => println!("{cap}: 정해진 커넥터가 없다"),
+                    (None, _, _) => println!("{cap}: 설정된 커넥터가 없습니다"),
                     (Some(n), Some(r), _) => {
                         println!(
                             "{cap}: {n} - {}{}",
@@ -469,7 +460,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                         }
                     }
                     (Some(n), None, e) => println!(
-                        "{cap}: {n} - 점검하지 못했다: {}",
+                        "{cap}: {n} - 점검하지 못했습니다: {}",
                         e.as_deref().unwrap_or("")
                     ),
                 }
@@ -499,7 +490,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                     .map(|i| i.key.clone())
                     .collect();
                 if keys.is_empty() {
-                    println!("설치할 항목이 없다");
+                    println!("설치할 항목이 없습니다");
                     return Ok(ExitCode::SUCCESS);
                 }
             }
@@ -515,7 +506,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 );
             })
             .map_err(Error::from)?;
-            println!("설치했다: {}", keys.join(", "));
+            println!("설치했습니다: {}", keys.join(", "));
         }
         Command::Edit { command } => {
             let (meeting, done) = match command {
@@ -526,7 +517,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 } => {
                     let d = resolve_meeting(&k, &meeting)?;
                     k.edit_text(&d, &utterance, &text)?;
-                    (d, "문장을 고쳤다")
+                    (d, "문장을 수정했습니다")
                 }
                 EditCommand::Speaker {
                     meeting,
@@ -535,7 +526,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 } => {
                     let d = resolve_meeting(&k, &meeting)?;
                     k.edit_speaker(&d, &utterance, &speaker)?;
-                    (d, "화자를 바꿨다")
+                    (d, "화자를 변경했습니다")
                 }
                 EditCommand::RenameSpeaker {
                     meeting,
@@ -544,7 +535,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                 } => {
                     let d = resolve_meeting(&k, &meeting)?;
                     k.rename_speaker(&d, &speaker, &name)?;
-                    (d, "화자 이름을 바꿨다")
+                    (d, "화자 이름을 변경했습니다")
                 }
                 EditCommand::Split {
                     meeting,
@@ -556,7 +547,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                     if !json {
                         println!("새 발화: {id}");
                     }
-                    (d, "문장을 나눴다")
+                    (d, "문장을 나누었습니다")
                 }
                 EditCommand::Review { meeting, unset } => {
                     let d = resolve_meeting(&k, &meeting)?;
@@ -564,9 +555,9 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
                     (
                         d,
                         if unset {
-                            "화자 확인을 취소했다"
+                            "화자 확인을 취소했습니다"
                         } else {
-                            "화자를 확인했다"
+                            "화자를 확인했습니다"
                         },
                     )
                 }
@@ -580,12 +571,12 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
         Command::DeleteAudio { meeting } => {
             let dir = resolve_meeting(&k, &meeting)?;
             k.delete_audio(&dir)?;
-            println!("음원을 지웠다");
+            println!("음원을 삭제했습니다");
         }
         Command::Delete { meeting } => {
             let dir = resolve_meeting(&k, &meeting)?;
             k.delete_meeting(&dir)?;
-            println!("회의를 지웠다");
+            println!("회의를 삭제했습니다");
         }
     }
     Ok(ExitCode::SUCCESS)

@@ -122,7 +122,7 @@ impl Kiroku {
         let meeting = self.store.read_meeting(dir)?;
         if meeting.ended_at.is_none() {
             return Err(Error::InvalidState(
-                "녹음이 끝나지 않은 회의는 처리할 수 없다".into(),
+                "녹음이 종료되지 않은 회의는 처리할 수 없습니다".into(),
             ));
         }
         let audio_deleted = meeting.audio.state == crate::model::AudioStateKind::Deleted;
@@ -245,7 +245,7 @@ impl Kiroku {
             let out = if di_state == StageState::Done {
                 self.run_capability_stage(ctx, Stage::Embedding)
             } else {
-                let reason = "화자분리가 끝나지 않아 건너뛴다".to_string();
+                let reason = "화자 분리가 완료되지 않아 건너뛰었습니다".to_string();
                 self.set_stage(
                     ctx,
                     Stage::Embedding,
@@ -314,7 +314,7 @@ impl Kiroku {
         let src = ctx
             .audio_file
             .as_ref()
-            .ok_or_else(|| Error::InvalidState("음원이 없다".into()))?;
+            .ok_or_else(|| Error::InvalidState("음원 파일이 없습니다".into()))?;
         let mut cache = ctx.converted.lock().expect("변환 표");
         if let Some(p) = cache.get(&(rate, channels)) {
             return Ok(p.clone());
@@ -356,7 +356,7 @@ impl Kiroku {
             }
         };
         let Some(setting) = setting else {
-            return not_ready(format!("{cap} 기능에 정해진 커넥터가 없다"), None);
+            return not_ready(format!("{} 기능에 설정된 커넥터가 없습니다", cap.label_ko()), None);
         };
         let name = name.expect("있음");
         let _ = self.set_stage(ctx, stage, StageState::Running, Some(&name), None, 0, None);
@@ -365,7 +365,7 @@ impl Kiroku {
             Ok(c) if c.manifest.supports(cap) => c.manifest,
             Ok(_) => {
                 return not_ready(
-                    format!("커넥터 {name}는 {cap} 기능을 지원하지 않는다"),
+                    format!("{name} 커넥터는 {} 기능을 지원하지 않습니다", cap.label_ko()),
                     Some(&name),
                 )
             }
@@ -375,13 +375,13 @@ impl Kiroku {
             Ok(r) if r.ready => {}
             Ok(r) => {
                 return not_ready(
-                    format!("커넥터 {name}가 준비되지 않았다: {}", r.not_ready_reason()),
+                    format!("{name} 커넥터가 준비되지 않았습니다: {}", r.not_ready_reason()),
                     Some(&name),
                 )
             }
             Err(e) => {
                 return not_ready(
-                    format!("커넥터 {name}를 점검하지 못했다: {}", e.message),
+                    format!("{name} 커넥터를 점검하지 못했습니다: {}", e.message),
                     Some(&name),
                 )
             }
@@ -426,7 +426,7 @@ impl Kiroku {
             stage,
         ) {
             Ok(p) => p,
-            Err(e) => return fail_msg(format!("오디오를 변환하지 못했다: {e}")),
+            Err(e) => return fail_msg(format!("오디오를 변환하지 못했습니다: {e}")),
         };
         let duration = ctx.meeting.duration_sec.unwrap_or(0.0);
 
@@ -451,7 +451,7 @@ impl Kiroku {
                 let path = self.store.analysis_path(ctx.dir, "diarization", &ctx.track);
                 let diar: DiarizationOutput = match fsutil::read_json(&path) {
                     Ok(d) => d,
-                    Err(e) => return fail_msg(format!("화자분리 결과를 읽지 못했다: {e}")),
+                    Err(e) => return fail_msg(format!("화자 분리 결과를 읽지 못했습니다: {e}")),
                 };
                 let mut segs: Vec<_> = diar.segments.iter().collect();
                 segs.sort_by(|a, b| a.start.total_cmp(&b.start));
@@ -464,7 +464,7 @@ impl Kiroku {
                     embed_speakers.push(s.speaker);
                 }
                 if embed_segments.is_empty() {
-                    let reason = "화자분리 구간이 없어 건너뛴다".to_string();
+                    let reason = "화자 분리 구간이 없어 건너뛰었습니다".to_string();
                     let _ = self.set_stage(
                         ctx,
                         stage,
@@ -501,7 +501,7 @@ impl Kiroku {
         };
         let segs_for_check = embed_segments.clone();
         let validate = move |path: &Path| -> std::result::Result<(), String> {
-            let bytes = std::fs::read(path).map_err(|e| format!("파일을 읽지 못했다: {e}"))?;
+            let bytes = std::fs::read(path).map_err(|e| format!("파일을 읽지 못했습니다: {e}"))?;
             match cap {
                 Capability::Transcription => serde_json::from_slice::<TranscriptionOutput>(&bytes)
                     .map_err(|e| e.to_string())?
@@ -536,7 +536,7 @@ impl Kiroku {
 
         let finish = || -> Result<String> {
             let bytes = std::fs::read(&spec.output_path)
-                .map_err(|e| Error::io("결과 파일을 읽지 못했다", e))?;
+                .map_err(|e| Error::io("결과 파일을 읽지 못했습니다", e))?;
             let model_id = serde_json::from_slice::<Value>(&bytes)
                 .ok()
                 .and_then(|v| v["model_id"].as_str().map(str::to_string))
@@ -585,7 +585,7 @@ impl Kiroku {
                 }
             }
             Err(e) => {
-                let msg = format!("결과를 저장하지 못했다: {e}");
+                let msg = format!("결과를 저장하지 못했습니다: {e}");
                 let _ = self.set_stage(
                     ctx,
                     stage,
@@ -643,10 +643,10 @@ impl Kiroku {
                         .join(format!("transcript.{stamp}.json"));
                     if let Some(parent) = dest.parent() {
                         std::fs::create_dir_all(parent)
-                            .map_err(|e| Error::io("폴더를 만들지 못했다", e))?;
+                            .map_err(|e| Error::io("폴더를 만들지 못했습니다", e))?;
                     }
                     std::fs::rename(self.store.transcript_path(ctx.dir), &dest)
-                        .map_err(|e| Error::io("이전 transcript.json을 옮기지 못했다", e))?;
+                        .map_err(|e| Error::io("이전 transcript.json을 옮기지 못했습니다", e))?;
                     archived = Some(dest);
                     merge_report = merge::reconnect(&mut new, &prev, &corrections);
                     reconnected = true;

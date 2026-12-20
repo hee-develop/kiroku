@@ -18,30 +18,30 @@ impl Config {
         let map = match value {
             None | Some(Value::Null) => &empty,
             Some(Value::Object(m)) => m,
-            Some(_) => return Err("config 는 객체여야 한다".into()),
+            Some(_) => return Err("config는 객체여야 합니다".into()),
         };
         let text = |key: &str| -> Result<Option<String>, String> {
             match map.get(key) {
                 None | Some(Value::Null) => Ok(None),
                 Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
                 Some(Value::String(s)) => Ok(Some(s.trim().to_string())),
-                Some(_) => Err(format!("config.{key} 는 문자열이어야 한다")),
+                Some(_) => Err(format!("config.{key} 값은 문자열이어야 합니다")),
             }
         };
         let model = text("model")?.unwrap_or_else(|| DEFAULT_MODEL.to_string());
         if !valid_model_name(&model) {
-            return Err(format!("config.model 에 쓸 수 없는 글자가 있다: {model}"));
+            return Err(format!("config.model에 사용할 수 없는 문자가 있습니다: {model}"));
         }
         let model_path = match text("model_path")? {
             Some(p) if Path::new(&p).is_absolute() => Some(PathBuf::from(p)),
-            Some(_) => return Err("config.model_path 는 절대 경로여야 한다".into()),
+            Some(_) => return Err("config.model_path는 절대 경로여야 합니다".into()),
             None => None,
         };
         let threads = match map.get("threads") {
             None | Some(Value::Null) => None,
             Some(v) => match v.as_u64() {
                 Some(n) if (1..=1024).contains(&n) => Some(n as u32),
-                _ => return Err("config.threads 는 1 이상의 정수여야 한다".into()),
+                _ => return Err("config.threads는 1 이상의 정수여야 합니다".into()),
             },
         };
         Ok(Config {
@@ -56,7 +56,7 @@ impl Config {
         if let Some(p) = &self.model_path {
             return Ok(p.clone());
         }
-        let dir = data_dir.ok_or("KIROKU_CONNECTOR_DATA_DIR 가 정해져 있지 않다")?;
+        let dir = data_dir.ok_or("KIROKU_CONNECTOR_DATA_DIR 환경 변수가 설정되어 있지 않습니다")?;
         Ok(dir.join("models").join(format!("ggml-{}.bin", self.model)))
     }
 

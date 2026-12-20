@@ -405,7 +405,7 @@ impl Service {
         let t = view
             .transcript
             .as_ref()
-            .ok_or_else(|| CommandError::invalid_state("아직 회의록이 없어 고칠 수 없습니다."))?;
+            .ok_or_else(|| CommandError::invalid_state("아직 회의록이 없어 수정할 수 없습니다."))?;
         Ok((dir, wire::transcript(t, &view.speaker_names)))
     }
 
@@ -438,7 +438,7 @@ impl Service {
             }
             _ => {
                 return Err(CommandError::invalid_input(
-                    "화자는 speaker_id와 new_speaker_name 중 하나만 정해야 합니다.",
+                    "화자는 speaker_id와 new_speaker_name 중 하나만 지정해야 합니다.",
                 ))
             }
         }

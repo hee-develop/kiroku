@@ -25,7 +25,7 @@ export async function startServer() {
     } catch {}
     if (Date.now() > deadline) {
       proc.kill();
-      throw new Error(`개발 서버가 뜨지 않았습니다.\n${log}`);
+      throw new Error(`개발 서버가 시작되지 않았습니다.\n${log}`);
     }
     await new Promise((r) => setTimeout(r, 300));
   }

@@ -7,23 +7,31 @@ const SUBJECTS = [
   "데이터 내보내기 기능", "권한 관리", "배포 파이프라인", "고객 문의 대응", "릴리스 노트", "로그인 오류",
   "성능 지표", "다음 스프린트 범위", "디자인 시스템 토큰",
 ];
-const PREDICATES = [
-  "는 이번 주 안에 정리해서 공유하겠습니다.",
-  "에 대한 사용자 반응을 한 번 더 확인해 보면 좋겠습니다.",
-  "는 우선순위를 조금 낮춰도 될 것 같습니다.",
-  "에서 발견된 문제는 담당자를 정해서 처리하죠.",
-  "는 현재 일정으로는 빠듯해 보입니다.",
-  "를 먼저 살펴보고 필요하면 범위를 줄이겠습니다.",
-  "는 지난 회의에서 정한 방향대로 진행하면 됩니다.",
-  "와 관련해서 추가로 필요한 자료가 있는지 확인해 주세요.",
-  "는 담당 팀과 한 번 더 이야기해 보겠습니다.",
-  "에 대한 결정은 다음 회의로 미루는 게 좋겠습니다.",
+const PREDICATES: readonly [pair: [string, string] | null, rest: string][] = [
+  [["은", "는"], " 이번 주 안에 정리해서 공유하겠습니다."],
+  [null, "에 대한 사용자 반응을 한 번 더 확인해 보면 좋겠습니다."],
+  [["은", "는"], " 우선순위를 조금 낮춰도 될 것 같습니다."],
+  [null, "에서 발견된 문제는 담당자를 정해서 처리하죠."],
+  [["은", "는"], " 현재 일정으로는 빠듯해 보입니다."],
+  [["을", "를"], " 먼저 살펴보고 필요하면 범위를 줄이겠습니다."],
+  [["은", "는"], " 지난 회의에서 정한 방향대로 진행하면 됩니다."],
+  [["과", "와"], " 관련해서 추가로 필요한 자료가 있는지 확인해 주세요."],
+  [["은", "는"], " 담당 팀과 한 번 더 이야기해 보겠습니다."],
+  [null, "에 대한 결정은 다음 회의로 미루는 게 좋겠습니다."],
 ];
 const SHORT = ["네, 알겠습니다.", "맞습니다.", "좋습니다.", "그렇게 하시죠.", "동의합니다.", "잠시만요, 확인해 보겠습니다.", "네, 그렇습니다."];
 
+function hasBatchim(word: string): boolean {
+  const code = word.charCodeAt(word.length - 1);
+  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0;
+}
+
 export function randomSentence(rng: () => number): string {
   if (rng() < 0.18) return pick(rng, SHORT);
-  return `${pick(rng, OPENERS)}${pick(rng, SUBJECTS)}${pick(rng, PREDICATES)}`.replace(/^\s+/, "");
+  const subject = pick(rng, SUBJECTS);
+  const [pair, rest] = pick(rng, PREDICATES);
+  const particle = pair ? (hasBatchim(subject) ? pair[0] : pair[1]) : "";
+  return `${pick(rng, OPENERS)}${subject}${particle}${rest}`.replace(/^\s+/, "");
 }
 
 export interface GenOptions {

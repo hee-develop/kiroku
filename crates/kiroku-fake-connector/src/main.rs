@@ -236,7 +236,7 @@ fn handle_job(
         std::thread::sleep(Duration::from_millis(ms as u64));
     }
     if cfg.get("invalid").and_then(Value::as_str) == Some("garbage_stdout") {
-        println!("이것은 규약 메시지가 아니다");
+        println!("이것은 규약 메시지가 아닙니다");
         return;
     }
 
@@ -272,7 +272,7 @@ fn handle_job(
         "garbage_file" => fs::write(output_path, b"not json").unwrap(),
         _ => write_atomic(output_path, &out),
     }
-    emit(&json!({"type": "progress", "id": id, "fraction": 1.0, "message": "끝"}));
+    emit(&json!({"type": "progress", "id": id, "fraction": 1.0, "message": "완료"}));
     emit(
         &json!({"type": "result", "id": id, "output_path": output_path, "model_id": out["model_id"]}),
     );
@@ -291,7 +291,7 @@ fn handle_check(id: &str, config: &Value) {
         "model_id": if ready { json!("fake/model") } else { Value::Null },
         "items": [
             {"key": "runtime", "label": "런타임", "ok": true, "detail": "있음", "installable": false, "size_bytes": null, "source": null},
-            {"key": "model", "label": "모델", "ok": ready, "detail": if ready { "있음" } else { "파일이 없다" }, "installable": true, "size_bytes": 1024, "source": "https://example.invalid/model.bin"}
+            {"key": "model", "label": "모델", "ok": ready, "detail": if ready { "있음" } else { "파일이 없습니다" }, "installable": true, "size_bytes": 1024, "source": "https://example.invalid/model.bin"}
         ],
         "limits": {"terms_max_tokens": 224}
     }));
@@ -301,7 +301,7 @@ fn handle_install(id: &str, config: &Value) {
     let cfg = merged(config);
     for i in 1..=3 {
         emit(
-            &json!({"type": "progress", "id": id, "fraction": f64::from(i) / 3.0, "message": format!("받는 중 {i}/3")}),
+            &json!({"type": "progress", "id": id, "fraction": f64::from(i) / 3.0, "message": format!("다운로드 중 {i}/3")}),
         );
     }
     if get_b(&cfg, "install_fail", false) {
@@ -361,7 +361,7 @@ fn main() {
                     .ok()
                     .and_then(|v| v["id"].as_str().map(str::to_string));
                 emit(
-                    &json!({"type": "error", "id": id, "code": "unsupported", "message": "모르는 요청", "retryable": false}),
+                    &json!({"type": "error", "id": id, "code": "unsupported", "message": "알 수 없는 요청입니다", "retryable": false}),
                 );
             }
         }

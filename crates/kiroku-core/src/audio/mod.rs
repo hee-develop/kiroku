@@ -64,10 +64,10 @@ impl AudioReader {
         {
             use std::io::Read;
             let mut f = std::fs::File::open(path).map_err(|e| {
-                Error::io(format!("오디오 파일을 열지 못했다({})", path.display()), e)
+                Error::io(format!("오디오 파일을 열지 못했습니다({})", path.display()), e)
             })?;
             f.read_exact(&mut magic).map_err(|_| {
-                Error::Audio(format!("오디오 파일이 너무 짧다: {}", path.display()))
+                Error::Audio(format!("오디오 파일이 너무 짧습니다: {}", path.display()))
             })?;
         }
         match &magic {
@@ -88,7 +88,7 @@ impl AudioReader {
                 })
             }
             _ => Err(Error::Audio(format!(
-                "WAV나 FLAC 파일이 아니다: {}",
+                "WAV 또는 FLAC 파일이 아닙니다: {}",
                 path.display()
             ))),
         }

@@ -15,20 +15,20 @@ fn check_common(
     model_id: &str,
 ) -> Result<(), String> {
     if schema != OUTPUT_SCHEMA {
-        return Err(format!("schema가 {OUTPUT_SCHEMA}이 아니다({schema})"));
+        return Err(format!("schema 값이 {OUTPUT_SCHEMA}이 아닙니다({schema})"));
     }
     if capability != expected {
-        return Err(format!("capability가 {expected}이 아니다({capability})"));
+        return Err(format!("capability가 기대값({expected})과 다릅니다: {capability}"));
     }
     if model_id.trim().is_empty() {
-        return Err("model_id가 비어 있다".into());
+        return Err("model_id가 비어 있습니다".into());
     }
     Ok(())
 }
 
 fn check_span(start: f64, end: f64, what: &str) -> Result<(), String> {
     if !start.is_finite() || !end.is_finite() || start < 0.0 || end < start {
-        return Err(format!("{what}의 시간이 올바르지 않다({start}, {end})"));
+        return Err(format!("{what}의 시간이 올바르지 않습니다({start}, {end})"));
     }
     Ok(())
 }
@@ -93,11 +93,11 @@ impl TranscriptionOutput {
             let what = format!("segments[{i}]");
             check_span(seg.start, seg.end, &what)?;
             if seg.start < prev_start {
-                return Err(format!("{what}가 시작 시각 순서가 아니다"));
+                return Err(format!("{what}의 시작 시각이 순서대로 정렬되어 있지 않습니다"));
             }
             prev_start = seg.start;
             if seg.text.is_empty() || seg.text.trim() != seg.text {
-                return Err(format!("{what}의 text가 비어 있거나 앞뒤에 공백이 있다"));
+                return Err(format!("{what}의 text가 비어 있거나 앞뒤에 공백이 있습니다"));
             }
             if let Some(words) = seg.words() {
                 let mut texts = Vec::with_capacity(words.len());
@@ -105,13 +105,13 @@ impl TranscriptionOutput {
                     check_span(w.start, w.end, &format!("{what}.words[{j}]"))?;
                     if let Some(p) = w.prob {
                         if !(0.0..=1.0).contains(&p) {
-                            return Err(format!("{what}.words[{j}]의 prob가 0과 1 사이가 아니다"));
+                            return Err(format!("{what}.words[{j}]의 prob가 0과 1 사이가 아닙니다"));
                         }
                     }
                     texts.push(w.text.as_str());
                 }
                 if texts.join(&self.word_separator) != seg.text {
-                    return Err(format!("{what}의 words를 이어 붙인 글이 text와 다르다"));
+                    return Err(format!("{what}의 words를 이어 붙인 문자열이 text와 다릅니다"));
                 }
             }
         }
@@ -153,7 +153,7 @@ impl DiarizationOutput {
             let what = format!("segments[{i}]");
             check_span(seg.start, seg.end, &what)?;
             if seg.start < prev_start {
-                return Err(format!("{what}가 시작 시각 순서가 아니다"));
+                return Err(format!("{what}의 시작 시각이 순서대로 정렬되어 있지 않습니다"));
             }
             prev_start = seg.start;
         }
@@ -209,20 +209,20 @@ impl EmbeddingOutput {
         let mut seen = HashSet::new();
         for v in &self.vectors {
             if !wanted.contains(v.id.as_str()) {
-                return Err(format!("요청하지 않은 id({})가 있다", v.id));
+                return Err(format!("요청하지 않은 id({})가 있습니다", v.id));
             }
             if !seen.insert(v.id.as_str()) {
-                return Err(format!("id({})가 두 번 이상 나온다", v.id));
+                return Err(format!("id({})가 중복되었습니다", v.id));
             }
             if let Some(vec) = &v.vector {
                 if vec.len() != self.dim {
                     return Err(format!(
-                        "id({})의 벡터 길이가 dim({})과 다르다",
+                        "id({})의 벡터 길이가 dim({})과 다릅니다",
                         v.id, self.dim
                     ));
                 }
                 if vec.iter().any(|x| !x.is_finite()) {
-                    return Err(format!("id({})의 벡터에 유한하지 않은 값이 있다", v.id));
+                    return Err(format!("id({})의 벡터에 유한하지 않은 값이 있습니다", v.id));
                 }
                 if self.normalized {
                     let norm = vec
@@ -231,13 +231,13 @@ impl EmbeddingOutput {
                         .sum::<f64>()
                         .sqrt();
                     if (norm - 1.0).abs() > 0.01 {
-                        return Err(format!("id({})의 벡터 길이가 1이 아니다({norm:.3})", v.id));
+                        return Err(format!("id({})의 벡터 길이가 1이 아닙니다({norm:.3})", v.id));
                     }
                 }
             }
         }
         if let Some(missing) = input.iter().find(|s| !seen.contains(s.id.as_str())) {
-            return Err(format!("id({})의 결과가 없다", missing.id));
+            return Err(format!("id({})의 결과가 없습니다", missing.id));
         }
         Ok(())
     }

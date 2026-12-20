@@ -3,7 +3,7 @@ name = "kiroku-app"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "kiroku 데스크톱 앱의 뒤쪽(Tauri)"
+description = "kiroku 데스크톱 앱 백엔드(Tauri)"
 publish = false
 
 [workspace]

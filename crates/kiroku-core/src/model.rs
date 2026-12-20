@@ -50,6 +50,15 @@ impl Stage {
         }
     }
 
+    pub fn label_ko(self) -> &'static str {
+        match self {
+            Stage::Transcription => "전사",
+            Stage::Diarization => "화자 분리",
+            Stage::Embedding => "화자 임베딩",
+            Stage::Merge => "결합",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<Stage> {
         Stage::ALL.into_iter().find(|st| st.as_str() == s)
     }

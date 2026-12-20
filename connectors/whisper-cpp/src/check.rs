@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub const TERMS_MAX_TOKENS: u64 = 224;
-pub const INSTALL_HINT: &str = "macOS 는 `brew install whisper-cpp` 로 설치하거나 config.binary_path 에 whisper-cli 경로를 지정한다";
+pub const INSTALL_HINT: &str = "macOS에서는 `brew install whisper-cpp`로 설치하거나 config.binary_path에 whisper-cli 경로를 지정해 주세요.";
 
 pub struct Evaluation {
     pub config: Option<Config>,
@@ -69,8 +69,8 @@ fn runtime_item(config: &Config, data_dir: Option<&Path>, slot: &mut Option<Runt
     const LABEL: &str = "전사 런타임";
     let Some(path) = runtime::find(config.binary_path.as_deref(), data_dir) else {
         let detail = match &config.binary_path {
-            Some(p) => format!("config.binary_path 의 실행 파일이 없다: {}. {INSTALL_HINT}", p.display()),
-            None => format!("whisper-cli 를 찾을 수 없다. {INSTALL_HINT}"),
+            Some(p) => format!("config.binary_path의 실행 파일을 찾을 수 없습니다: {}. {INSTALL_HINT}", p.display()),
+            None => format!("whisper-cli를 찾을 수 없습니다. {INSTALL_HINT}"),
         };
         return item("runtime", LABEL, false, detail, false, None, None);
     };
@@ -82,7 +82,7 @@ fn runtime_item(config: &Config, data_dir: Option<&Path>, slot: &mut Option<Runt
                 format!("{version}, {}", rt.path.display())
             } else {
                 format!(
-                    "필요한 옵션이 없다: {}. 더 새로운 whisper.cpp 가 필요하다({version}, {})",
+                    "필요한 옵션이 없습니다: {}. 더 최신 버전의 whisper.cpp가 필요합니다({version}, {})",
                     rt.missing_options.join(", "),
                     rt.path.display()
                 )
@@ -107,14 +107,14 @@ fn model_item(config: &Config, data_dir: Option<&Path>, eval: &mut Evaluation) -
         return item("model", LABEL, true, file.display().to_string(), false, None, None);
     }
     if config.model_path.is_some() {
-        let detail = format!("config.model_path 의 파일이 없다: {}", file.display());
+        let detail = format!("config.model_path의 파일이 없습니다: {}", file.display());
         return item("model", LABEL, false, detail, false, None, None);
     }
     item(
         "model",
         LABEL,
         false,
-        format!("파일이 없다: {}", file.display()),
+        format!("파일이 없습니다: {}", file.display()),
         true,
         config.model_size(),
         Some(config.model_url()),

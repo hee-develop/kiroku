@@ -11,14 +11,14 @@ fn utterance_index(t: &Transcript, id: &str) -> Result<usize> {
     t.utterances
         .iter()
         .position(|u| u.id == id)
-        .ok_or_else(|| Error::NotFound(format!("발화를 찾을 수 없다: {id}")))
+        .ok_or_else(|| Error::NotFound(format!("발화를 찾을 수 없습니다: {id}")))
 }
 
 fn speaker_index(t: &Transcript, id: &str) -> Result<usize> {
     t.speakers
         .iter()
         .position(|s| s.id == id)
-        .ok_or_else(|| Error::NotFound(format!("화자를 찾을 수 없다: {id}")))
+        .ok_or_else(|| Error::NotFound(format!("화자를 찾을 수 없습니다: {id}")))
 }
 
 /// 문장 고치기. 같은 문장이면 아무것도 하지 않고 `None`을 돌려준다.
@@ -30,7 +30,7 @@ pub fn edit_text(
     let i = utterance_index(t, utterance_id)?;
     let new_text = new_text.trim();
     if new_text.is_empty() {
-        return Err(Error::InvalidInput("문장이 비어 있다".into()));
+        return Err(Error::InvalidInput("문장이 비어 있습니다".into()));
     }
     let u = &mut t.utterances[i];
     if u.text == new_text {
@@ -159,13 +159,13 @@ pub fn split_utterance(
     let total = u.text.chars().count();
     if at_char == 0 || at_char >= total {
         return Err(Error::InvalidInput(format!(
-            "나눌 위치는 1부터 {}까지여야 한다({at_char})",
+            "나눌 위치는 1부터 {}까지여야 합니다({at_char})",
             total.saturating_sub(1)
         )));
     }
     let (front, back) = split_at_chars(&u.text, at_char);
     if front.is_empty() || back.is_empty() {
-        return Err(Error::InvalidInput("나눈 한쪽이 비어 있다".into()));
+        return Err(Error::InvalidInput("나눈 앞뒤 문장 중 비어 있는 쪽이 있습니다".into()));
     }
     let back_first_char = at_char
         + u.text

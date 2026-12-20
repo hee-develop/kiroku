@@ -3,7 +3,7 @@ name = "kiroku-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "kiroku 코어를 명령줄에서 쓰는 도구"
+description = "kiroku 코어 명령줄 도구"
 
 [[bin]]
 name = "kiroku"

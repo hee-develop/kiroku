@@ -19,7 +19,7 @@ fn main() {
         let request: Value = match serde_json::from_str(&line) {
             Ok(v) => v,
             Err(e) => {
-                emit(&error(&Value::Null, &Failure::new("internal", format!("요청을 읽을 수 없다: {e}"), false)));
+                emit(&error(&Value::Null, &Failure::new("internal", format!("요청을 읽을 수 없습니다: {e}"), false)));
                 continue;
             }
         };
@@ -49,7 +49,7 @@ fn main() {
             }
             other => {
                 let name = other.unwrap_or("(없음)");
-                emit(&error(&id, &Failure::new("unsupported", format!("지원하지 않는 요청이다: {name}"), false)));
+                emit(&error(&id, &Failure::new("unsupported", format!("지원하지 않는 요청입니다: {name}"), false)));
             }
         }
     }

@@ -102,7 +102,7 @@ pub fn find(paths: &Paths, name: &str) -> Result<ConnectorDir, ConnectorError> {
         return Err(ConnectorError::new(
             name,
             NotInstalled,
-            "커넥터 이름이 올바르지 않다",
+            "커넥터 이름이 올바르지 않습니다",
         ));
     }
     let dir = paths.connectors_dir.join(name);
@@ -111,42 +111,42 @@ pub fn find(paths: &Paths, name: &str) -> Result<ConnectorDir, ConnectorError> {
         ConnectorError::new(
             name,
             NotInstalled,
-            format!("설치되어 있지 않다({})", dir.display()),
+            format!("설치되어 있지 않습니다({})", dir.display()),
         )
     })?;
     let manifest: ConnectorManifest = serde_json::from_slice(&bytes).map_err(|e| {
         ConnectorError::new(
             name,
             BadManifest,
-            format!("connector.json 형식이 맞지 않는다: {e}"),
+            format!("connector.json 형식이 올바르지 않습니다: {e}"),
         )
     })?;
     if manifest.protocol != PROTOCOL_VERSION {
         return Err(ConnectorError::new(
             name,
             BadManifest,
-            format!("지원하지 않는 규약 버전이다({})", manifest.protocol),
+            format!("지원하지 않는 규약 버전입니다({})", manifest.protocol),
         ));
     }
     if manifest.name != name {
         return Err(ConnectorError::new(
             name,
             BadManifest,
-            "connector.json의 name이 폴더 이름과 다르다",
+            "connector.json의 name이 폴더 이름과 다릅니다",
         ));
     }
     if manifest.command.first().is_none_or(|c| c.is_empty()) {
         return Err(ConnectorError::new(
             name,
             BadManifest,
-            "command가 비어 있다",
+            "command가 비어 있습니다",
         ));
     }
     if !manifest.audio.is_supported() {
         return Err(ConnectorError::new(
             name,
             BadManifest,
-            "지원하지 않는 오디오 형식이다",
+            "지원하지 않는 오디오 형식입니다",
         ));
     }
     let dir = dir.canonicalize().unwrap_or(dir);
@@ -191,7 +191,7 @@ impl Session {
         let spawn_err = |m: String| ConnectorError::new(&name, ConnectorErrorKind::Spawn, m);
         let data_dir = paths.connector_data_dir(&name);
         std::fs::create_dir_all(&data_dir)
-            .map_err(|e| spawn_err(format!("데이터 폴더를 만들지 못했다: {e}")))?;
+            .map_err(|e| spawn_err(format!("데이터 폴더를 만들지 못했습니다: {e}")))?;
         let program = &c.manifest.command[0];
         let program: PathBuf = if program.contains('/') && !Path::new(program).is_absolute() {
             c.dir.join(program)
@@ -222,7 +222,7 @@ impl Session {
             .stdout(Stdio::piped())
             .stderr(stderr)
             .spawn()
-            .map_err(|e| spawn_err(format!("실행하지 못했다({}): {e}", program.display())))?;
+            .map_err(|e| spawn_err(format!("실행하지 못했습니다({}): {e}", program.display())))?;
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().expect("piped");
         let (tx, rx) = mpsc::channel();
@@ -269,9 +269,9 @@ impl Session {
         match status {
             Some(s) => {
                 self.reaped = true;
-                format!("프로세스가 끝났다({s})")
+                format!("프로세스가 종료되었습니다({s})")
             }
-            None => "출력이 닫혔다".to_string(),
+            None => "표준 출력이 닫혔습니다".to_string(),
         }
     }
 
@@ -293,7 +293,7 @@ impl Session {
                         self.kill();
                         return Err(self.err(
                             ConnectorErrorKind::ProtocolMismatch,
-                            format!("규약 버전이 다르다({protocol})"),
+                            format!("규약 버전이 다릅니다({protocol})"),
                         ));
                     }
                     return Ok(());
@@ -302,7 +302,7 @@ impl Session {
                 Ok(Line::Msg(_) | Line::Garbage(_)) => {
                     self.kill();
                     return Err(
-                        self.err(ConnectorErrorKind::Protocol, "hello 대신 다른 출력이 왔다")
+                        self.err(ConnectorErrorKind::Protocol, "hello 대신 예상과 다른 응답을 받았습니다")
                     );
                 }
                 Ok(Line::Eof) | Err(RecvTimeoutError::Disconnected) => {
@@ -310,14 +310,14 @@ impl Session {
                     self.kill();
                     return Err(self.err(
                         ConnectorErrorKind::Crashed,
-                        format!("hello 전에 끝났다: {note}"),
+                        format!("hello 응답 전에 프로세스가 종료되었습니다: {note}"),
                     ));
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     self.kill();
                     return Err(self.err(
                         ConnectorErrorKind::HelloTimeout,
-                        format!("hello가 {}초 안에 오지 않았다", timeout.as_secs_f64()),
+                        format!("{}초 안에 hello 응답을 받지 못했습니다", timeout.as_secs_f64()),
                     ));
                 }
             }
@@ -339,7 +339,7 @@ impl Session {
             self.kill();
             Err(self.err(
                 ConnectorErrorKind::Crashed,
-                format!("요청을 보내지 못했다: {note}"),
+                format!("요청을 보내지 못했습니다: {note}"),
             ))
         }
     }
@@ -397,7 +397,7 @@ impl Session {
                     let shown: String = text.chars().take(80).collect();
                     return Err(self.err(
                         ConnectorErrorKind::Protocol,
-                        format!("표준 출력에 규약 메시지가 아닌 것이 왔다: {shown}"),
+                        format!("표준 출력에서 규약에 맞지 않는 메시지를 받았습니다: {shown}"),
                     ));
                 }
                 Ok(Line::Eof) | Err(RecvTimeoutError::Disconnected) => {
@@ -405,14 +405,14 @@ impl Session {
                     self.kill();
                     return Err(self.err(
                         ConnectorErrorKind::Crashed,
-                        format!("응답 전에 끝났다: {note}"),
+                        format!("응답을 받기 전에 프로세스가 종료되었습니다: {note}"),
                     ));
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     self.kill();
                     return Err(self.err(
                         ConnectorErrorKind::Timeout,
-                        format!("제한 시간({}초)을 넘겼다", limit.as_secs_f64()),
+                        format!("제한 시간({}초)을 초과했습니다", limit.as_secs_f64()),
                     ));
                 }
             }
@@ -461,7 +461,7 @@ impl CheckReport {
             .iter()
             .find(|i| !i.ok)
             .map(|i| format!("{}: {}", i.label, i.detail))
-            .unwrap_or_else(|| "준비되지 않았다".to_string())
+            .unwrap_or_else(|| "준비되지 않았습니다".to_string())
     }
 }
 
@@ -498,7 +498,7 @@ pub fn check(
         _ => Err(ConnectorError::new(
             name,
             ConnectorErrorKind::Protocol,
-            "check에 다른 종류의 응답이 왔다",
+            "check 요청에 예상과 다른 응답을 받았습니다",
         )),
     }
 }
@@ -546,12 +546,12 @@ pub fn install(
         Message::InstallResult { ok: false, .. } => Err(ConnectorError::new(
             name,
             ConnectorErrorKind::Reported,
-            "설치에 실패했다",
+            "설치에 실패했습니다",
         )),
         _ => Err(ConnectorError::new(
             name,
             ConnectorErrorKind::Protocol,
-            "install에 다른 종류의 응답이 왔다",
+            "install 요청에 예상과 다른 응답을 받았습니다",
         )),
     }
 }
@@ -609,14 +609,14 @@ fn job_once(
         return Err(ConnectorError::new(
             name,
             ConnectorErrorKind::Protocol,
-            "job에 다른 종류의 응답이 왔다",
+            "job 요청에 예상과 다른 응답을 받았습니다",
         ));
     };
     validate(&spec.output_path).map_err(|m| {
         ConnectorError::new(
             name,
             ConnectorErrorKind::InvalidResult,
-            format!("결과 파일이 규약에 맞지 않는다: {m}"),
+            format!("결과 파일이 규약에 맞지 않습니다: {m}"),
         )
     })?;
     Ok(model_id)
