@@ -1,6 +1,6 @@
 # 앱 명세
 
-최종 수정일: 2026-12-18
+최종 수정일: 2026-12-20
 
 Tauri 앱의 백엔드(Rust)와 프런트엔드(React)가 주고받는 약속, 그리고 화면이 하는 일을 정한다. 코어의 동작은 `core.md`, 파일 형식은 `storage.md`를 따른다.
 
@@ -34,6 +34,7 @@ type StepState = "pending" | "running" | "done" | "failed" | "skipped";
 type MeetingStatus = "recording" | "processing" | "ready" | "failed" | "unreadable";
 type AudioState = "lossless" | "compressed" | "deleted";
 type SpeakerLink = "unassigned" | "confirmed" | "auto" | "guess";
+type MicPermission = "granted" | "denied" | "undetermined";
 
 interface MeetingSummary {
   id: string;
@@ -84,7 +85,7 @@ interface MeetingDetail {
 interface Waveform { peaks_per_sec: number; duration_sec: number; peaks: number[]; }
 interface Person { id: string; name: string; }
 interface Project { name: string; meeting_count: number; }
-interface RecordingState { meeting_id: string; started_at: string; device_name: string; }
+interface RecordingState { meeting_id: string; started_at: string; device_name: string; language: string; }
 interface InputDevice { id: string; name: string; is_default: boolean; }
 
 interface CheckItem {
@@ -103,9 +104,11 @@ interface ConnectorStatus {
 
 interface Settings {
   data_root: string;
-  language: string;
+  language: string;              // 마지막으로 선택한 전사 언어. 다음 녹음이 이 언어로 시작한다
   input_device: string | null;   // null이면 시스템 기본 입력
   last_project: string;
+  record_on_launch: boolean;     // 앱을 실행하면 곧바로 녹음을 시작한다. 기본값 false
+  onboarding_done: boolean;      // 첫 실행 안내를 마쳤는지. 기본값 false
 }
 
 interface CommandError { code: string; message: string; }  // message는 사람이 읽는 한국어
@@ -119,6 +122,7 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 - 읽을 수 없는 회의도 `started_at`을 채운다. 회의 폴더 이름의 앞부분(`YYYY-MM-DD HHMM`)에서 읽고, 읽을 수 없으면 폴더의 수정 시각을 쓴다. `display_title`은 폴더 이름이고 `id`는 폴더 경로에서 만든 고정된 값이다.
 - `speaker_names`에는 발화에 실제로 쓰인 화자의 이름만 넣는다.
 - 명령의 인자 이름은 이 문서에 적힌 그대로(snake_case)다.
+- `MicPermission`: 운영체제가 아직 묻지 않았으면 `undetermined`, 사용자가 거절했거나 기기 정책으로 막혀 있으면 `denied`다. 마이크 권한이라는 개념이 없는 운영체제에서는 항상 `granted`다. 디버그 빌드에서 `KIROKU_DEBUG_INPUT_WAV`로 마이크를 대신할 때도 `granted`다.
 
 ## 4. 명령
 
@@ -130,7 +134,11 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 | `update_settings` | `{ patch: Partial<Settings> }` | `Settings` | `data_root`를 바꾸면 색인을 다시 만들고 감시 대상을 바꾼다. 기존 자료는 옮기지 않는다 |
 | `list_input_devices` | 없음 | `InputDevice[]` | |
 | `get_recording_state` | 없음 | `RecordingState \| null` | |
-| `start_recording` | 없음 | `RecordingState` | 회의를 만들고 녹음을 시작한다. 이미 녹음 중이면 오류 |
+| `get_mic_permission` | 없음 | `MicPermission` | 지금의 마이크 권한 상태. 권한 창을 띄우지 않는다 |
+| `request_mic_permission` | 없음 | `MicPermission` | `undetermined`면 운영체제의 권한 창을 띄우고 사용자가 답할 때까지 기다려 그 결과를 돌려준다. 그 밖에는 지금 상태를 그대로 돌려준다 |
+| `open_mic_settings` | 없음 | 없음 | 시스템 설정의 마이크 권한 화면을 연다 |
+| `start_recording` | 없음 | `RecordingState` | 회의를 만들고 `Settings.language`의 언어로 녹음을 시작한다. 이미 녹음 중이면 오류. 마이크 권한이 `granted`가 아니면 회의를 만들지 않고 오류(`code`는 `mic_permission`) |
+| `set_recording_language` | `{ language }` | `RecordingState` | 녹음 중인 회의의 전사 언어를 바꾸고 `Settings.language`도 같은 값으로 바꾼 뒤 `recording-state`를 보낸다. 녹음 중이 아니면 오류(`code`는 `invalid_state`). 빈 값이면 오류(`invalid_input`) |
 | `stop_recording` | 없음 | `MeetingSummary` | 녹음을 마무리하고 처리를 예약한다 |
 | `list_projects` | 없음 | `Project[]` | |
 | `create_project` | `{ name }` | `Project` | 같은 이름이 이미 있으면 오류(`code`는 `already_exists`) |
@@ -155,6 +163,7 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 | `delete_meeting` | `{ meeting_id }` | 없음 | |
 | `check_connectors` | 없음 | `ConnectorStatus[]` | 기능 셋에 대해 하나씩 |
 | `install_connector_items` | `{ name, keys: string[] }` | 없음 | 끝날 때까지 기다린다. 진행은 이벤트로 알린다 |
+| `reveal_connectors_folder` | 없음 | 없음 | 커넥터 폴더(`storage.md` 1장)가 없으면 만들고 Finder에서 연다 |
 
 ## 5. 이벤트
 
@@ -162,7 +171,8 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 
 | 이벤트 | 내용 | 언제 |
 |---|---|---|
-| `recording-state` | `RecordingState \| null` | 녹음이 시작되거나 끝났을 때 |
+| `recording-state` | `RecordingState \| null` | 녹음이 시작되거나 끝났을 때, 녹음 중에 전사 언어가 바뀌었을 때 |
+| `mic-permission-needed` | 없음 | 메뉴바에서 녹음을 시작하려 했는데 마이크 권한이 `granted`가 아닐 때. 백엔드는 메인 창을 열어 앞에 표시하고 이 이벤트를 보낸다(오류 창은 띄우지 않는다). 화면은 시작 안내(7.8)를 띄운다 |
 | `recording-level` | `{ rms: number, peak: number }` (0에서 1) | 녹음 중 1초에 10번쯤 |
 | `recording-stopped` | `{ meeting_id }` | 녹음이 끝났을 때. 화면의 버튼으로 끝냈든 메뉴바에서 끝냈든 항상 보낸다. 화면은 이 이벤트를 받았을 때만 프로젝트와 제목을 묻는다 |
 | `meeting-changed` | `{ meeting_id }` | 회의의 파일이 바뀌었을 때(앱이 바꿨든 밖에서 바꿨든) |
@@ -177,7 +187,8 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 - **처리 대기열**: 회의를 한 번에 하나씩 처리한다. 앱이 시작할 때 끝나지 않은 회의(끊긴 녹음 포함)를 찾아 대기열에 넣는다.
 - **감시**: 코어의 파일 변경 감시를 켜고, 변경을 `meeting-changed`와 `meetings-changed`로 알린다.
 - **재생**: 화면이 `audio_path`를 웹뷰가 읽을 수 있는 주소로 바꿔 재생한다. 저장 위치의 파일만 읽을 수 있게 범위를 제한한다.
-- **권한**: 마이크 사용 설명을 앱 정보에 넣는다.
+- **권한**: 마이크 사용 설명을 앱 정보에 넣는다. 마이크 권한을 읽고 요청하는 일은 운영체제에 묶인 모듈에 두고, 입력 장치를 여는 쪽(시험에서는 가짜 입력)이 권한 상태를 답하게 해서 시험에서 바꿔 끼울 수 있게 한다. 녹음을 시작할 때 권한이 `granted`가 아니면 입력 장치를 열지 않는다(운영체제가 안내 없이 권한 창을 띄우는 일이 없게 한다).
+- **전사 언어**: 회의의 전사 언어는 녹음을 시작할 때 `Settings.language`로 정하고, 녹음 중에는 `set_recording_language`로 바꿀 수 있다. 전사는 녹음이 끝난 뒤에 시작하므로 끝내기 전에 바꾼 언어가 쓰인다.
 
 ## 7. 화면
 
@@ -188,7 +199,10 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 ### 7.2 왼쪽: 프로젝트와 녹음
 
 - "전체"와 프로젝트 목록(이름, 회의 수). 선택하면 가운데 목록이 해당 프로젝트로 필터링된다.
-- 맨 위에 녹음 버튼. 녹음 중에는 경과 시간, 입력 음량 표시, 종료 버튼을 표시한다.
+- 맨 위에 녹음 버튼. 이 칸에서 가장 눈에 띄는 크기(높이 44px 안팎)로 둔다. 녹음 중에는 경과 시간, 입력 음량 표시, 종료 버튼을 표시한다. 종료 버튼도 같은 크기다.
+- 녹음 버튼 바로 아래에 전사 언어를 선택하는 칸을 둔다. 녹음 전에는 `Settings.language`를 표시하고 바꾸면 `update_settings`를 호출한다. 녹음 중에는 `RecordingState.language`를 표시하고 바꾸면 `set_recording_language`를 호출한다.
+- 그 아래에 준비 알림을 둔다. 마이크 권한이 `granted`가 아니면 "마이크 권한이 필요합니다"를 표시하고 누르면 시작 안내(7.8)를 띄운다. 준비되지 않은 커넥터가 있으면 "커넥터 준비가 필요합니다"를 표시하고 누르면 설정을 연다. 둘 다 문제없으면 아무것도 표시하지 않는다.
+- 녹음 버튼을 눌렀는데 `start_recording`이 `mic_permission`으로 거절되면 오류 알림 대신 시작 안내(7.8)를 띄운다.
 - 맨 아래에 설정으로 가는 버튼. 커넥터가 준비되지 않았으면 여기에 알림 표시를 붙인다.
 
 ### 7.3 가운데: 회의 목록
@@ -238,6 +252,32 @@ interface CommandError { code: string; message: string; }  // message는 사람�
 
 ### 7.7 설정
 
-- 저장 위치(표시, 폴더 선택), 전사 언어, 입력 장치. 폴더 선택은 화면이 Tauri의 대화상자 플러그인으로 폴더를 선택한 뒤 `update_settings`를 호출한다. 백엔드는 이 플러그인을 등록하고 권한을 열어 둔다.
+- 저장 위치(표시, 폴더 선택), 입력 장치, "실행 후 곧바로 녹음 시작"(`record_on_launch`, 기본 꺼짐). 전사 언어는 설정에 두지 않고 녹음 칸(7.2)에서 선택한다. 폴더 선택은 화면이 Tauri의 대화상자 플러그인으로 폴더를 선택한 뒤 `update_settings`를 호출한다. 백엔드는 이 플러그인을 등록하고 권한을 열어 둔다.
 - 고유명사 목록: 전체 공통과 프로젝트별. 한 줄에 하나씩 적는다. 첫 버전의 화면에는 이 항목을 표시하지 않는다(고유명사 교정이 들어가는 단계에서 표시한다). `get_terms`, `set_terms` 명령은 그대로 둔다.
 - 커넥터: 기능마다 상태와 점검 항목을 표시하고, 설치할 수 있는 항목에는 크기와 출처를 표시하며 설치 버튼과 진행률을 둔다. 다운로드하기 전에 무엇을 어디서 얼마나 받는지 보여 주고 확인받는다.
+- 커넥터를 찾을 수 없는 기능(`found`가 `false`)에는 그 기능에 커넥터가 필요하다는 것, 커넥터 폴더에 설정에 적힌 이름의 커넥터가 있어야 한다는 것, 저장소의 `scripts/install-connectors.sh`로 설치할 수 있다는 것을 알리고 "커넥터 폴더 열기"(`reveal_connectors_folder`) 버튼을 둔다. 커넥터의 이름은 `ConnectorStatus.name`에서 가져오고 글에 특정 커넥터의 이름을 박아 두지 않는다.
+
+### 7.8 시작 안내
+
+처음 실행했을 때, 그리고 녹음에 필요한 것이 빠졌을 때 띄우는 대화상자다.
+
+언제 띄우나:
+- 화면이 뜬 뒤 `Settings.onboarding_done`이 `false`일 때(첫 실행)
+- 화면이 뜬 뒤 마이크 권한이 `undetermined`일 때
+- `start_recording`이 `mic_permission`으로 거절됐을 때, `mic-permission-needed`를 받았을 때, 왼쪽 칸의 마이크 알림을 눌렀을 때
+
+무엇을 표시하나:
+- 앱이 하는 일 한두 문장(회의를 녹음하고, 끝나면 회의록을 만든다).
+- 마이크 권한: 왜 필요한지와 지금 상태. `undetermined`면 "마이크 권한 허용" 버튼(`request_mic_permission`)을 둔다. 운영체제의 권한 창은 이 버튼을 눌렀을 때만 뜬다. `denied`면 시스템 설정에서 켜야 한다고 알리고 "시스템 설정 열기"(`open_mic_settings`)를 둔다. `granted`면 허용됐다고 표시한다. 창이 다시 앞으로 나오면 권한 상태를 다시 읽는다.
+- 커넥터: 전사와 화자 분리는 커넥터가 맡는다고 알린다. 전사 커넥터가 준비되지 않으면 녹음은 저장되지만 회의록은 커넥터를 준비한 뒤 "다시 처리"해야 만들어지고, 화자 분리 커넥터가 준비되지 않으면 회의록은 만들어지되 모든 발화가 한 화자로 묶인다(`core.md` 4장)는 것도 알린다. 기능 셋의 상태(준비됨, 설치할 항목이 있음, 찾을 수 없음)를 표시하고, 준비되지 않은 것이 있으면 "설정에서 준비하기"(대화상자를 닫고 설정을 연다)를 둔다.
+- "시작하기"로 닫는다. 빠진 것이 있어도 닫을 수 있다. 닫을 때 `onboarding_done`이 `false`였으면 `update_settings`로 `true`로 바꾼다.
+
+### 7.9 실행 후 곧바로 녹음 시작
+
+`Settings.record_on_launch`가 켜져 있으면 화면이 앱 실행 뒤 처음 뜰 때 한 번 `start_recording`을 호출한다. 조건은 `onboarding_done`이 `true`이고, 마이크 권한이 `granted`이고, 녹음 중이 아닌 것이다. 조건이 맞지 않으면 시작하지 않는다(권한이 없으면 7.8의 안내나 7.2의 알림이 표시된다). 화면을 다시 불러오거나 숨겼던 창을 다시 열 때는 시작하지 않는다(같은 실행 안에서 한 번만). 실패하면 오류 알림을 표시한다. 전사 언어는 `Settings.language`이고, 녹음 중에 7.2의 칸에서 바꿀 수 있다.
+
+### 7.10 화면이 죽었을 때
+
+화면의 코드가 오류로 멈추면 빈 창 대신 오류가 났다는 안내와 오류 내용, "다시 불러오기" 버튼을 표시한다. 녹음과 처리는 백엔드에서 하므로 화면이 죽어도 이어진다는 것을 함께 알린다.
+
+재생 위치처럼 읽을 때마다 값이 달라질 수 있는 것은 화면이 직접 읽지 않고, 재생기가 알림을 보낼 때 한 번 읽어 둔 값을 쓴다(웹뷰에 따라 재생 중의 현재 시각이 읽을 때마다 달라져, 그 값을 그대로 화면 상태로 쓰면 다시 그리기가 끝없이 반복된다).
