@@ -1,0 +1,8 @@
+{
+  "name": "sherpa-onnx",
+  "version": "0.1.0",
+  "protocol": 1,
+  "capabilities": ["diarization", "speaker_embedding"],
+  "command": ["uv", "run", "--no-project", "--quiet", "launcher.py"],
+  "audio": { "container": "wav", "encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1 }
+}
