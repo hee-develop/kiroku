@@ -1,0 +1,44 @@
+[package]
+name = "kiroku-app"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "kiroku 데스크톱 앱의 뒤쪽(Tauri)"
+publish = false
+
+[workspace]
+
+[lib]
+name = "kiroku_app_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kiroku-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kiroku-core = { path = "../../crates/kiroku-core" }
+kiroku-protocol = { path = "../../crates/kiroku-protocol" }
+tauri = { version = "2", features = ["tray-icon", "protocol-asset", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+cpal = "0.18"
+hound = "3"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+kiroku-core = { path = "../../crates/kiroku-core", features = ["testing"] }
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
