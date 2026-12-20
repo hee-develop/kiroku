@@ -13,6 +13,10 @@ export class Player {
   private timeListeners = new Set<() => void>();
   private raf = 0;
   private fallbackDuration = 0;
+  // 재생 위치. 알림을 보낼 때 audio.currentTime 을 한 번 읽어 둔다.
+  // WebKit 은 재생 중 currentTime 이 읽을 때마다 달라져서, 그 값을 useSyncExternalStore 의
+  // getSnapshot 으로 바로 쓰면 다시 그리기가 끝없이 반복된다(계약 7.10).
+  private currentTime = 0;
 
   constructor() {
     this.audio = new Audio();
@@ -56,7 +60,7 @@ export class Player {
   };
 
   get time(): number {
-    return this.audio.currentTime;
+    return this.currentTime;
   }
 
   load(src: string | null, fallbackDuration: number): void {
@@ -129,6 +133,7 @@ export class Player {
   }
 
   private notifyTime(): void {
+    this.currentTime = this.audio.currentTime;
     this.timeListeners.forEach((cb) => cb());
   }
 }

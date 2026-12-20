@@ -13,6 +13,7 @@ export const keys = {
   people: ["people"] as const,
   recording: ["recording"] as const,
   connectors: ["connectors"] as const,
+  mic: ["mic-permission"] as const,
   devices: ["devices"] as const,
   terms: (project: string | null) => ["terms", project] as const,
 };
@@ -62,6 +63,26 @@ export function useRecording() {
   const qc = useQueryClient();
   useEvent("recording-state", (s) => qc.setQueryData(keys.recording, s));
   return useQuery({ queryKey: keys.recording, queryFn: () => api.getRecordingState() });
+}
+
+export function useMicPermission(options: { watch?: boolean } = {}) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const watch = options.watch === true;
+  useEffect(() => {
+    if (!watch) return;
+    // 사용자가 시스템 설정에서 권한을 바꾸고 돌아오면 다시 읽는다.
+    const refresh = () => {
+      if (document.visibilityState === "visible") void qc.invalidateQueries({ queryKey: keys.mic });
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [watch, qc]);
+  return useQuery({ queryKey: keys.mic, queryFn: () => api.getMicPermission(), staleTime: 0 });
 }
 
 export function useConnectors() {

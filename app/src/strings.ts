@@ -14,6 +14,10 @@ export const S = {
     level: "입력 음량",
     settings: "설정",
     settingsAlert: "준비되지 않은 커넥터가 있습니다",
+    language: "전사 언어",
+    languages: { ko: "한국어", en: "English", ja: "日本語", auto: "자동 감지" } as Record<string, string>,
+    noticeMic: "마이크 권한이 필요합니다",
+    noticeConnectors: "커넥터 준비가 필요합니다",
   },
   list: {
     from: "시작일",
@@ -162,8 +166,8 @@ export const S = {
     storage: "저장 위치",
     storageHint: "기존 회의는 새 위치로 이동되지 않습니다.",
     pickFolder: "폴더 선택",
-    language: "전사 언어",
-    languages: { ko: "한국어", en: "English", ja: "日本語", auto: "자동 감지" } as Record<string, string>,
+    recordOnLaunch: "실행 후 곧바로 녹음 시작",
+    recordOnLaunchHint: "앱을 실행하면 마지막으로 선택한 전사 언어로 녹음을 시작합니다.",
     inputDevice: "입력 장치",
     systemDefault: "시스템 기본 입력",
     defaultSuffix: "(기본)",
@@ -181,7 +185,11 @@ export const S = {
       speaker_embedding: "화자 특징 추출",
     },
     connectorNone: "설정된 커넥터가 없습니다",
-    connectorMissing: "커넥터 폴더를 찾을 수 없습니다",
+    connectorNeeded: (name: string | null) =>
+      `이 기능에는 커넥터가 필요합니다. ${
+        name ? `커넥터 폴더에 '${name}' 커넥터가 있어야 합니다.` : "설정에 쓸 커넥터가 정해져 있지 않습니다."
+      } 저장소의 scripts/install-connectors.sh 로 설치할 수 있습니다.`,
+    revealConnectors: "커넥터 폴더 열기",
     ready: "준비됨",
     notReady: "준비 안 됨",
     model: "모델",
@@ -198,6 +206,38 @@ export const S = {
     total: "합계",
     checking: "상태를 확인하는 중...",
     checkFailed: "상태를 확인하지 못했습니다.",
+  },
+  onboarding: {
+    title: "Kiroku 시작하기",
+    intro: "Kiroku는 회의를 녹음하고, 녹음이 끝나면 회의록을 만듭니다.",
+    micTitle: "마이크 권한",
+    micWhy: "회의를 녹음하려면 이 앱이 마이크를 사용할 수 있어야 합니다.",
+    micState: {
+      granted: "허용됨",
+      denied: "허용되지 않음",
+      undetermined: "아직 묻지 않음",
+    },
+    micRequest: "마이크 권한 허용",
+    micDeniedHint: "마이크 권한이 꺼져 있습니다. 시스템 설정의 개인정보 보호 및 보안 > 마이크에서 Kiroku를 켜 주세요.",
+    micOpenSettings: "시스템 설정 열기",
+    micGranted: "마이크를 사용할 수 있습니다.",
+    connectorsTitle: "커넥터",
+    connectorsBody:
+      "전사와 화자 구분은 커넥터라는 별도 프로그램이 맡습니다. 전사 커넥터가 준비되지 않으면 녹음은 저장되지만 회의록은 만들어지지 않으며, 준비한 뒤 '다시 처리'를 하면 만들 수 있습니다. 화자 구분 커넥터가 준비되지 않으면 모든 발화가 한 화자로 묶입니다.",
+    connectorState: {
+      ready: "준비됨",
+      installable: "설치할 항목이 있음",
+      missing: "찾을 수 없음",
+      notReady: "준비 안 됨",
+    },
+    prepare: "설정에서 준비하기",
+    start: "시작하기",
+  },
+  crash: {
+    title: "화면에 문제가 생겼습니다",
+    body: "녹음과 처리는 앱 안에서 계속 진행되므로 안심하셔도 됩니다. 다시 불러오면 화면이 돌아옵니다.",
+    detail: "오류 내용",
+    reload: "다시 불러오기",
   },
   errors: {
     generic: "작업에 실패했습니다.",

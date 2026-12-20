@@ -268,10 +268,21 @@ function connectors(): ConnectorStatus[] {
   ];
 }
 
-export function buildSeed(scenario: "default" | "empty"): Seed {
+function missingConnectors(): ConnectorStatus[] {
+  return connectors().map((c) => ({
+    ...c,
+    found: false,
+    ready: false,
+    model_id: null,
+    items: [],
+    error: "커넥터를 찾을 수 없습니다.",
+  }));
+}
+
+export function buildSeed(scenario: "default" | "empty", connectorMode: "default" | "missing" = "default"): Seed {
   const common = {
     people: PEOPLE.map((p) => ({ ...p })),
-    connectors: connectors(),
+    connectors: connectorMode === "missing" ? missingConnectors() : connectors(),
     terms: { "": ["카나리 배포", "OKR"], "제품 기획": ["온보딩", "로드맵"] } as Record<string, string[]>,
   };
   if (scenario === "empty") {

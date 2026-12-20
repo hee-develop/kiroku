@@ -2,21 +2,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { appDir, launch, newPage, openMeeting, startServer } from "./lib.mjs";
 
-const outDir = path.resolve(appDir, "../.local/screenshots");
+const outDir = process.env.KIROKU_SHOTS_DIR ?? path.resolve(appDir, "../.local/screenshots");
 fs.mkdirSync(outDir, { recursive: true });
 
 const server = await startServer();
 const browser = await launch();
 const failures = [];
 
-async function shot(name, setup, opts = {}) {
+async function shot(name, setup, opts = {}, selector = null) {
   const { page, context, errors } = await newPage(browser, opts);
   try {
     await setup(page);
     await page.waitForTimeout(250);
-    await page.screenshot({ path: path.join(outDir, `${name}.png`) });
+    const target = path.join(outDir, `${name}.png`);
+    if (selector) await page.locator(selector).first().screenshot({ path: target });
+    else await page.screenshot({ path: target });
     console.log("저장:", name);
-    if (errors.length) failures.push(`${name}: ${errors.join(" | ")}`);
+    if (errors.length && !opts.allowErrors) failures.push(`${name}: ${errors.join(" | ")}`);
   } catch (e) {
     failures.push(`${name}: ${e.message}`);
   } finally {
@@ -80,6 +82,35 @@ await shot("15-settings", async (p) => {
 });
 await shot("16-empty", async () => {}, { query: "scenario=empty" });
 await shot("17-ready-900x600", (p) => openMeeting(p, "mock-ready"), { width: 900, height: 600 });
+
+// ---- 첫 실행, 마이크 권한, 커넥터 안내, 오류 경계 ----
+for (const scheme of ["light", "dark"]) {
+  const o = (query = "", extra = {}) => ({ scheme, query, ...extra });
+  const side = "nav";
+  await shot(`20-sidebar-idle-${scheme}`, async () => {}, o(), side);
+  await shot(`21-sidebar-recording-${scheme}`, async (p) => {
+    await p.click("[data-testid=start-recording]");
+    await p.waitForSelector("[data-testid=recording-active]");
+    await p.waitForTimeout(1500);
+  }, o(), side);
+  await shot(`22-sidebar-notices-${scheme}`, async () => {}, o("mic=denied"), side);
+  await shot(`23-onboarding-undetermined-${scheme}`, (p) => p.waitForSelector("[data-testid=onboarding]"), o("mic=undetermined&onboarding=0"));
+  await shot(`24-onboarding-denied-${scheme}`, (p) => p.waitForSelector("[data-testid=onboarding-mic-open-settings]"), o("mic=denied&onboarding=0"));
+  await shot(`25-onboarding-connectors-missing-${scheme}`, (p) => p.waitForSelector("[data-testid=onboarding-prepare]"), o("connectors=missing&onboarding=0"));
+  await shot(`26-settings-${scheme}`, async (p) => {
+    await p.click("[data-testid=open-settings]");
+    await p.waitForSelector("[data-testid=record-on-launch]");
+    await p.waitForSelector("[data-testid=connector-speaker_embedding]");
+  }, o());
+  await shot(`27-settings-connectors-missing-${scheme}`, async (p) => {
+    await p.click("[data-testid=open-settings]");
+    await p.waitForSelector("[data-testid=connector-missing-transcription]");
+  }, o("connectors=missing"));
+  await shot(`28-error-boundary-${scheme}`, (p) => p.waitForSelector("[data-testid=error-boundary]"), o("crash=1", { allowErrors: true }));
+  // 설정 아이콘: 실제 크기(16px)와 4배 확대
+  await shot(`29-settings-icon-1x-${scheme}`, async () => {}, o(), "[data-testid=open-settings]");
+  await shot(`30-settings-icon-4x-${scheme}`, async () => {}, o("", { scale: 4 }), "[data-testid=open-settings]");
+}
 
 await browser.close();
 server.stop();

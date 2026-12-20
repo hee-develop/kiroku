@@ -69,16 +69,6 @@ function GeneralSection() {
       <p className={styles.hint}>{S.settings.storageHint}</p>
       <div className={styles.grid}>
         <label>
-          <span>{S.settings.language}</span>
-          <select className="input" value={s.language} onChange={(e) => void patch({ language: e.target.value })} data-testid="language-select">
-            {Object.entries(S.settings.languages).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
           <span>{S.settings.inputDevice}</span>
           <select className="input" value={s.input_device ?? ""} onChange={(e) => void patch({ input_device: e.target.value || null })} data-testid="device-select">
             <option value="">{S.settings.systemDefault}</option>
@@ -91,6 +81,13 @@ function GeneralSection() {
           </select>
         </label>
       </div>
+      <label className={styles.check}>
+        <input type="checkbox" checked={s.record_on_launch} onChange={(e) => void patch({ record_on_launch: e.target.checked })} data-testid="record-on-launch" />
+        <span>
+          <b>{S.settings.recordOnLaunch}</b>
+          <span className={styles.hint}>{S.settings.recordOnLaunchHint}</span>
+        </span>
+      </label>
     </section>
   );
 }
@@ -190,6 +187,14 @@ function ConnectorsSection() {
     setProgress((prev) => ({ ...prev, [`${p.name}:${p.key}`]: { fraction: p.fraction, message: p.message, done: p.done, error: p.error } })),
   );
 
+  const revealFolder = async () => {
+    try {
+      await api.revealConnectorsFolder();
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
   const install = async () => {
     if (!pending) return;
     const { connector, items } = pending;
@@ -218,7 +223,16 @@ function ConnectorsSection() {
                 <span className={styles.name}>{c.name ?? S.settings.connectorNone}</span>
                 <span className={`${styles.badge} ${c.ready ? styles.badgeOk : styles.badgeBad}`}>{c.ready ? S.settings.ready : S.settings.notReady}</span>
               </header>
-              {!c.found && c.name && <p className={styles.err}>{S.settings.connectorMissing}</p>}
+              {!c.found && (
+                <div className={styles.missing} data-testid={`connector-missing-${c.capability}`}>
+                  <p>{S.settings.connectorNeeded(c.name)}</p>
+                  <div>
+                    <button className="btn" onClick={() => void revealFolder()} data-testid={`reveal-connectors-${c.capability}`}>
+                      <Icon name="folder" size={14} /> {S.settings.revealConnectors}
+                    </button>
+                  </div>
+                </div>
+              )}
               {c.model_id && (
                 <p className={styles.hint}>
                   {S.settings.model}: {c.model_id}
@@ -274,7 +288,7 @@ function ConnectorsSection() {
                   </button>
                 </div>
               )}
-              {c.error && !c.ready && <p className={styles.err}>{c.error}</p>}
+              {c.error && !c.ready && c.found && <p className={styles.err}>{c.error}</p>}
             </article>
           );
         })}

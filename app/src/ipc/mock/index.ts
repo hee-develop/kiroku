@@ -5,6 +5,7 @@ import {
   type EventMap,
   type EventName,
   type MeetingDetail,
+  type MicPermission,
   type Person,
   type Project,
   type RecordingState,
@@ -36,10 +37,33 @@ export interface MockOptions {
   latencyMs?: number;
   stepMs?: number;
   nowMs?: () => number;
+  /** 시작할 때의 마이크 권한. 기본값 granted */
+  micPermission?: MicPermission;
+  /** request_mic_permission 에서 사용자가 선택하는 답. 기본값 granted */
+  micRequestResult?: MicPermission;
+  /** 첫 실행 안내를 마쳤는지. 기본값 true */
+  onboardingDone?: boolean;
+  /** 기본값 false */
+  recordOnLaunch?: boolean;
+  /** "missing" 이면 기능 셋 모두 커넥터를 찾을 수 없다. 기본값 "default" */
+  connectors?: "default" | "missing";
+  /** 오류 경계를 시험하기 위해 프로젝트 목록을 깨진 값으로 돌려준다 */
+  crash?: boolean;
+}
+
+export interface MockCall {
+  name: string;
+  args: unknown[];
 }
 
 export interface MockApi extends KirokuApi {
   corrections(meetingId: string): Correction[];
+  /** 시험용: 호출한 명령의 기록(마이크 권한, 전사 언어, 설정, 녹음 시작 등) */
+  calls: MockCall[];
+  /** 시험용: 사용자가 시스템 설정에서 권한을 바꾼 것처럼 상태를 바꾼다 */
+  setMicPermission(p: MicPermission): void;
+  /** 시험용: 메뉴바에서 녹음을 시작하려다 권한이 없을 때의 이벤트를 보낸다 */
+  emitMicPermissionNeeded(): void;
   dispose(): void;
 }
 
@@ -54,7 +78,10 @@ export function createMockApi(options: MockOptions = {}): MockApi {
   const latencyMs = options.latencyMs ?? 60;
   const stepMs = options.stepMs ?? 2400;
   const nowMs = options.nowMs ?? clockNow;
-  const seed = buildSeed(options.scenario ?? "default");
+  const seed = buildSeed(options.scenario ?? "default", options.connectors ?? "default");
+  let micPermission: MicPermission = options.micPermission ?? "granted";
+  const calls: MockCall[] = [];
+  const log = (name: string, ...args: unknown[]) => void calls.push({ name, args });
 
   const meetings = new Map(seed.meetings.map((m) => [m.summary.id, m]));
   const projects = [...seed.projects];
@@ -66,6 +93,8 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     language: "ko",
     input_device: null,
     last_project: projects.includes("제품 기획") ? "제품 기획" : "미분류",
+    record_on_launch: options.recordOnLaunch ?? false,
+    onboarding_done: options.onboardingDone ?? true,
   };
 
   const listeners = new Map<EventName, Set<(payload: never) => void>>();
@@ -247,6 +276,13 @@ export function createMockApi(options: MockOptions = {}): MockApi {
 
   const api: MockApi = {
     corrections: (id) => [...getMeeting(id).corrections],
+    calls,
+    setMicPermission(p) {
+      micPermission = p;
+    },
+    emitMicPermissionNeeded() {
+      emit("mic-permission-needed", null);
+    },
     dispose() {
       disposed = true;
       if (recording) clearInterval(recording.timer);
@@ -258,6 +294,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
       return { ...settings };
     },
     async updateSettings(patch) {
+      log("update_settings", patch);
       await wait();
       settings = { ...settings, ...patch };
       if (patch.data_root) emit("meetings-changed", null);
@@ -275,9 +312,40 @@ export function createMockApi(options: MockOptions = {}): MockApi {
       await wait();
       return recording ? { ...recording.state } : null;
     },
+    async getMicPermission() {
+      await wait();
+      return micPermission;
+    },
+    async requestMicPermission() {
+      log("request_mic_permission");
+      await wait();
+      if (micPermission === "undetermined") micPermission = options.micRequestResult ?? "granted";
+      return micPermission;
+    },
+    async openMicSettings() {
+      log("open_mic_settings");
+      await wait();
+    },
+    async revealConnectorsFolder() {
+      log("reveal_connectors_folder");
+      await wait();
+    },
+    async setRecordingLanguage(language) {
+      log("set_recording_language", language);
+      await wait();
+      if (!recording) fail("invalid_state", "녹음 중이 아닙니다.");
+      if (language.trim() === "") fail("invalid_input", "전사 언어를 선택해 주세요.");
+      settings = { ...settings, language };
+      recording.state = { ...recording.state, language };
+      getMeeting(recording.state.meeting_id).language = language;
+      emit("recording-state", { ...recording.state });
+      return { ...recording.state };
+    },
     async startRecording() {
+      log("start_recording");
       await wait();
       if (recording) fail("already_recording", "이미 녹음 중입니다.");
+      if (micPermission !== "granted") fail("mic_permission", "마이크 권한이 필요합니다. 시스템 설정에서 허용해 주세요.");
       recordingCounter += 1;
       const startedAt = toRfc3339Local(nowMs());
       const id = `mock-rec-${recordingCounter}`;
@@ -307,7 +375,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
         corrections: [],
       };
       meetings.set(id, record);
-      const state: RecordingState = { meeting_id: id, started_at: startedAt, device_name: "내장 마이크" };
+      const state: RecordingState = { meeting_id: id, started_at: startedAt, device_name: "내장 마이크", language: settings.language };
       const t0 = nowMs();
       const timer = setInterval(() => {
         const t = (nowMs() - t0) / 1000;
@@ -339,6 +407,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
 
     async listProjects() {
       await wait();
+      if (options.crash) return {} as unknown as Project[];
       return projectList();
     },
     async createProject(name) {
