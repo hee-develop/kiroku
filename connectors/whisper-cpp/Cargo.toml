@@ -1,0 +1,27 @@
+[package]
+name = "kiroku-connector-whisper-cpp"
+version = "0.1.0"
+edition = "2021"
+description = "kiroku 전사 커넥터: whisper.cpp(whisper-cli) 호출"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "kiroku_whisper_cpp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kiroku-connector-whisper-cpp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+
+[workspace]

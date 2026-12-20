@@ -1,0 +1,8 @@
+{
+  "name": "whisper-cpp",
+  "version": "0.1.0",
+  "protocol": 1,
+  "capabilities": ["transcription"],
+  "command": ["bin/kiroku-connector-whisper-cpp"],
+  "audio": { "container": "wav", "encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1 }
+}
