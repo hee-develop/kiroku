@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi, useEvent } from "../context";
-import { useConnectors, useProjects, useRecording, keys } from "../queries";
+import { useConnectors, useMicPermission, useProjects, useRecording, useSettings, keys } from "../queries";
 import { now } from "../lib/clock";
 import { formatElapsed } from "../lib/time";
 import { S } from "../strings";
@@ -14,15 +14,19 @@ interface Props {
   project: string | null;
   onProject: (p: string | null) => void;
   onSettings: () => void;
+  onStart: () => Promise<void>;
+  onMicNotice: () => void;
 }
 
-export function Sidebar({ project, onProject, onSettings }: Props) {
+export function Sidebar({ project, onProject, onSettings, onStart, onMicNotice }: Props) {
   const api = useApi();
   const qc = useQueryClient();
   const toast = useToast();
   const projects = useProjects();
   const recording = useRecording();
   const connectors = useConnectors();
+  const mic = useMicPermission();
+  const settings = useSettings();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,15 +37,26 @@ export function Sidebar({ project, onProject, onSettings }: Props) {
 
   const total = (projects.data ?? []).reduce((n, p) => n + p.meeting_count, 0);
   const needsAttention = (connectors.data ?? []).some((c) => !c.ready);
+  const micMissing = mic.data != null && mic.data !== "granted";
 
   const start = async () => {
     setBusy(true);
     try {
-      qc.setQueryData(keys.recording, await api.startRecording());
-    } catch (e) {
-      toast.error(e);
+      await onStart();
     } finally {
       setBusy(false);
+    }
+  };
+  const changeLanguage = async (language: string) => {
+    try {
+      if (recording.data) {
+        qc.setQueryData(keys.recording, await api.setRecordingLanguage(language));
+        void qc.invalidateQueries({ queryKey: keys.settings });
+      } else {
+        qc.setQueryData(keys.settings, await api.updateSettings({ language }));
+      }
+    } catch (e) {
+      toast.error(e);
     }
   };
   const stop = async () => {
@@ -70,6 +85,9 @@ export function Sidebar({ project, onProject, onSettings }: Props) {
   };
 
   const rec = recording.data;
+  const language = rec ? rec.language : settings.data?.language;
+  const languages: Record<string, string> = { ...S.sidebar.languages };
+  if (language && !(language in languages)) languages[language] = language;
   return (
     <nav className={styles.sidebar} aria-label={S.sidebar.projects}>
       <div className={styles.recorder}>
@@ -86,13 +104,41 @@ export function Sidebar({ project, onProject, onSettings }: Props) {
               <div className={styles.meterFill} style={{ width: `${Math.min(100, level * 260)}%` }} />
             </div>
             <button className={`btn ${styles.stopBtn}`} onClick={stop} disabled={busy} data-testid="stop-recording">
-              <Icon name="stop" size={14} /> {S.sidebar.stopRecording}
+              <Icon name="stop" size={18} /> {S.sidebar.stopRecording}
             </button>
           </div>
         ) : (
           <button className={`btn ${styles.recordBtn}`} onClick={start} disabled={busy} data-testid="start-recording">
-            <Icon name="record" size={14} /> {S.sidebar.startRecording}
+            <Icon name="record" size={18} /> {S.sidebar.startRecording}
           </button>
+        )}
+        <label className={styles.language}>
+          <span>{S.sidebar.language}</span>
+          {language != null && (
+            <select className="input" value={language} onChange={(e) => void changeLanguage(e.target.value)} data-testid="record-language">
+              {Object.entries(languages).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          )}
+        </label>
+        {(micMissing || needsAttention) && (
+          <div className={styles.notices} data-testid="notices">
+            {micMissing && (
+              <button className={styles.notice} onClick={onMicNotice} data-testid="notice-mic">
+                <Icon name="alert" size={14} />
+                <span>{S.sidebar.noticeMic}</span>
+              </button>
+            )}
+            {needsAttention && (
+              <button className={styles.notice} onClick={onSettings} data-testid="notice-connectors">
+                <Icon name="alert" size={14} />
+                <span>{S.sidebar.noticeConnectors}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

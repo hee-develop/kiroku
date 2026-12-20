@@ -7,6 +7,7 @@ import type {
   MeetingDetail,
   MeetingQuery,
   MeetingSummary,
+  MicPermission,
   Person,
   Project,
   RecordingState,
@@ -24,7 +25,11 @@ export interface KirokuApi {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   listInputDevices(): Promise<InputDevice[]>;
   getRecordingState(): Promise<RecordingState | null>;
+  getMicPermission(): Promise<MicPermission>;
+  requestMicPermission(): Promise<MicPermission>;
+  openMicSettings(): Promise<void>;
   startRecording(): Promise<RecordingState>;
+  setRecordingLanguage(language: string): Promise<RecordingState>;
   stopRecording(): Promise<MeetingSummary>;
   listProjects(): Promise<Project[]>;
   createProject(name: string): Promise<Project>;
@@ -49,6 +54,7 @@ export interface KirokuApi {
   deleteMeeting(meetingId: string): Promise<void>;
   checkConnectors(): Promise<ConnectorStatus[]>;
   installConnectorItems(name: string, keys: string[]): Promise<void>;
+  revealConnectorsFolder(): Promise<void>;
 
   on<E extends EventName>(event: E, handler: (payload: EventMap[E]) => void): Promise<Unlisten>;
   audioUrl(audioPath: string): string;

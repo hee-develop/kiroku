@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -32,7 +32,18 @@ export async function startServer() {
   return { stop: () => proc.kill() };
 }
 
-export async function launch() {
+// 브라우저 엔진: "chrome"(설치된 Chrome, 기본값) 또는 "webkit"(macOS 웹뷰와 같은 엔진).
+// 환경 변수 KIROKU_BROWSER 로 선택한다.
+export const BROWSER = process.env.KIROKU_BROWSER ?? "chrome";
+
+export async function launch(kind = BROWSER) {
+  if (kind === "webkit") {
+    try {
+      return await webkit.launch();
+    } catch (e) {
+      throw new Error(`Playwright WebKit을 열지 못했습니다(pnpm exec playwright install webkit): ${e.message}`);
+    }
+  }
   try {
     return await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
   } catch (e) {
@@ -40,13 +51,13 @@ export async function launch() {
   }
 }
 
-export async function newPage(browser, { width = 1280, height = 800, scheme = "light", query = "" } = {}) {
+export async function newPage(browser, { width = 1280, height = 800, scheme = "light", query = "", wait = true, scale = 1 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme: scheme,
     timezoneId: "Asia/Seoul",
     locale: "ko-KR",
-    deviceScaleFactor: 1,
+    deviceScaleFactor: scale,
   });
   const page = await context.newPage();
   const errors = [];
@@ -54,7 +65,7 @@ export async function newPage(browser, { width = 1280, height = 800, scheme = "l
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const q = new URLSearchParams({ now: NOW, latency: "10", ...Object.fromEntries(new URLSearchParams(query)) });
   await page.goto(`${BASE}/?${q}`);
-  await page.waitForSelector("[data-testid=start-recording], [data-testid=recording-active]");
+  if (wait) await page.waitForSelector("[data-testid=start-recording], [data-testid=recording-active], [data-testid=error-boundary]");
   return { page, context, errors };
 }
 

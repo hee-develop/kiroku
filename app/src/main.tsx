@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppProviders } from "./context";
 import { ToastProvider } from "./components/Toast";
 import { createApi } from "./ipc";
@@ -16,12 +17,14 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AppProviders api={api} player={player}>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </AppProviders>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AppProviders api={api} player={player}>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </AppProviders>
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

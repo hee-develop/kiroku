@@ -1,26 +1,37 @@
 import assert from "node:assert/strict";
-import { launch, newPage, openMeeting, startServer } from "./lib.mjs";
+import { BROWSER, launch, newPage, openMeeting, startServer } from "./lib.mjs";
 
 const server = await startServer();
-const browser = await launch();
+// 기본 엔진(KIROKU_BROWSER, 기본값 chrome)으로 모든 시험을 돌리고,
+// opts.also 에 적힌 엔진(예: "webkit")으로도 그 시험을 한 번 더 돌린다.
+// 실제 앱의 웹뷰는 macOS 의 WebKit 이라 재생처럼 엔진마다 다른 동작은 WebKit 으로도 확인해야 한다.
+const browsers = { [BROWSER]: await launch(BROWSER) };
+const engineOf = async (kind) => (browsers[kind] ??= await launch(kind));
 const results = [];
 
-async function test(name, fn, opts) {
+async function test(name, fn, opts = {}) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
-  const { page, context, errors } = await newPage(browser, opts);
-  try {
-    await fn(page);
-    const real = errors.filter((e) => !e.includes("favicon"));
-    assert.equal(real.length, 0, `콘솔 오류: ${real.join(" | ")}`);
-    results.push([name, true]);
-    console.log("통과:", name);
-  } catch (e) {
-    results.push([name, false]);
-    console.log("실패:", name, "\n   ", String(e.message).split("\n").slice(0, 4).join("\n    "));
-  } finally {
-    await context.close();
+  const engines = [BROWSER, ...(opts.also ?? []).filter((k) => k !== BROWSER)];
+  for (const kind of engines) {
+    const label = kind === "chrome" ? name : `${name} [${kind}]`;
+    const { page, context, errors } = await newPage(await engineOf(kind), opts);
+    try {
+      await fn(page, kind);
+      const real = errors.filter((e) => !e.includes("favicon"));
+      if (!opts.allowErrors) assert.equal(real.length, 0, `콘솔 오류: ${real.join(" | ")}`);
+      results.push([label, true]);
+      console.log("통과:", label);
+    } catch (e) {
+      results.push([label, false]);
+      console.log("실패:", label, "\n   ", String(e.message).split("\n").slice(0, 4).join("\n    "));
+    } finally {
+      await context.close();
+    }
   }
 }
+
+const calls = (page) => page.evaluate(() => window.__kirokuMock.calls.map((c) => ({ name: c.name, args: c.args })));
+const settingsOf = (page) => page.evaluate(() => window.__kirokuMock.getSettings());
 
 const row = (id) => `[data-utterance-id="${id}"]`;
 const text = (page, sel) => page.locator(sel).first().innerText();
@@ -126,7 +137,7 @@ await test("재생: 시각을 클릭하면 재생·강조되고, 스페이스로
   await p.keyboard.press("Space");
   await p.waitForSelector('[data-testid=play-toggle][data-playing="true"]');
   await p.keyboard.press("Space");
-});
+}, { also: ["webkit"] });
 
 await test("재생: 입력 중 스페이스는 재생을 건드리지 않는다", async (p) => {
   await openMeeting(p, "mock-ready");
@@ -161,7 +172,213 @@ await test("재생 따라가기와 '현재 위치로' 버튼", async (p) => {
   await p.waitForTimeout(300);
   assert.ok(await visible(), "'현재 위치로'를 누른 뒤 강조된 발화가 표시되어야 합니다");
   await p.keyboard.press("Space");
+}, { also: ["webkit"] });
+
+await test("재생 버튼: 눌러도 화면이 비지 않고 재생 위치가 올라간다", async (p) => {
+  await openMeeting(p, "mock-ready");
+  await p.click("[data-testid=play-toggle]");
+  await p.waitForSelector('[data-testid=play-toggle][data-playing="true"]', { timeout: 5000 });
+  await p.waitForTimeout(1800);
+  assert.ok((await p.locator("#root").innerHTML()).length > 0, "루트가 비었습니다");
+  assert.equal(await p.locator("[data-testid=error-boundary]").count(), 0);
+  const t = await text(p, "[data-testid=player-time]");
+  assert.ok(!t.startsWith("00:00"), `재생 위치가 올라가지 않았습니다: ${t}`);
+  await p.click("[data-testid=play-toggle]");
+  await p.waitForSelector('[data-testid=play-toggle][data-playing="false"]');
+}, { also: ["webkit"] });
+
+
+// ---------- 시작 안내, 마이크 권한, 전사 언어, 곧바로 녹음, 커넥터 안내, 오류 경계 ----------
+
+await test("시작 안내: 첫 실행에 뜨고, 권한 허용을 누르면 허용됨이 되며, 닫으면 안내를 마친 것으로 기록된다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  assert.equal(await p.getAttribute("[data-testid=onboarding-mic-state]", "data-state"), "undetermined");
+  assert.equal((await settingsOf(p)).onboarding_done, false);
+  await p.click("[data-testid=onboarding-mic-request]");
+  await p.waitForSelector('[data-testid=onboarding-mic-state][data-state="granted"]');
+  assert.equal(await p.locator("[data-testid=onboarding-mic-request]").count(), 0);
+  assert.equal((await calls(p)).filter((c) => c.name === "request_mic_permission").length, 1);
+  assert.equal(await p.locator("[data-testid=notice-mic]").count(), 0);
+  await p.click("[data-testid=onboarding-start]");
+  await p.waitForSelector("[data-testid=onboarding]", { state: "detached" });
+  assert.equal((await settingsOf(p)).onboarding_done, true);
+}, { query: "mic=undetermined&onboarding=0" });
+
+await test("시작 안내: 권한이 거절돼 있으면 시스템 설정 열기 버튼이 표시되고, 창이 다시 앞으로 나오면 상태를 다시 읽는다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  assert.equal(await p.getAttribute("[data-testid=onboarding-mic-state]", "data-state"), "denied");
+  assert.equal(await p.locator("[data-testid=onboarding-mic-request]").count(), 0);
+  await p.click("[data-testid=onboarding-mic-open-settings]");
+  assert.equal((await calls(p)).filter((c) => c.name === "open_mic_settings").length, 1);
+  await p.evaluate(() => {
+    window.__kirokuMock.setMicPermission("granted");
+    window.dispatchEvent(new Event("focus"));
+  });
+  await p.waitForSelector('[data-testid=onboarding-mic-state][data-state="granted"]');
+  await p.click("[data-testid=onboarding-start]");
+  await p.waitForSelector("[data-testid=onboarding]", { state: "detached" });
+  assert.equal((await settingsOf(p)).onboarding_done, true);
+}, { query: "mic=denied&onboarding=0" });
+
+await test("시작 안내: 허용 창에서 거절하면 시스템 설정 열기 버튼으로 바뀐다", async (p) => {
+  await p.click("[data-testid=onboarding-mic-request]");
+  await p.waitForSelector('[data-testid=onboarding-mic-state][data-state="denied"]');
+  await p.waitForSelector("[data-testid=onboarding-mic-open-settings]");
+}, { query: "mic=undetermined&mic_request=denied" });
+
+await test("시작 안내: 마이크 권한을 아직 묻지 않았으면 안내를 마친 뒤에도 뜬다. 권한이 있고 안내를 마쳤으면 뜨지 않는다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  assert.equal((await settingsOf(p)).onboarding_done, true);
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("[data-testid=onboarding]", { state: "detached" });
+  const q = await p.evaluate(() => window.__kirokuMock.calls.filter((c) => c.name === "update_settings").length);
+  assert.equal(q, 0, "이미 안내를 마쳤으면 설정을 다시 쓰지 않습니다");
+}, { query: "mic=undetermined" });
+
+await test("시작 안내: 권한과 안내가 모두 갖춰지면 뜨지 않고 알림도 없다", async (p) => {
+  await p.waitForTimeout(500);
+  assert.equal(await p.locator("[data-testid=onboarding]").count(), 0);
+  assert.equal(await p.locator("[data-testid=notice-mic]").count(), 0);
 });
+
+await test("마이크 알림: 권한이 없으면 왼쪽 칸에 알림이 표시되고, 누르면 시작 안내가 뜬다", async (p) => {
+  await p.waitForSelector("[data-testid=notice-mic]");
+  assert.equal(await p.locator("[data-testid=onboarding]").count(), 0, "안내를 마쳤고 거절 상태이면 저절로 뜨지 않습니다");
+  await p.click("[data-testid=notice-mic]");
+  await p.waitForSelector("[data-testid=onboarding]");
+  assert.equal(await p.getAttribute("[data-testid=onboarding-mic-state]", "data-state"), "denied");
+}, { query: "mic=denied" });
+
+await test("녹음 시작이 mic_permission 으로 거절되면 오류 알림 대신 시작 안내가 뜬다", async (p) => {
+  await p.click("[data-testid=start-recording]");
+  await p.waitForSelector("[data-testid=onboarding]");
+  assert.equal(await p.locator("[data-testid=recording-active]").count(), 0);
+  assert.equal(await p.locator('[role=status] >> text=마이크 권한이 필요합니다.').count(), 0, "오류 알림이 떴습니다");
+  assert.equal((await calls(p)).filter((c) => c.name === "start_recording").length, 1);
+}, { query: "mic=denied" });
+
+await test("녹음 시작이 거절되면 빈 목록의 녹음 시작 버튼에서도 시작 안내가 뜬다", async (p) => {
+  await p.waitForSelector("[data-testid=list-empty]");
+  await p.click("[data-testid=list-empty] button");
+  await p.waitForSelector("[data-testid=onboarding]");
+}, { query: "scenario=empty&mic=denied" });
+
+await test("메뉴바에서 녹음하려다 권한이 없으면(mic-permission-needed) 시작 안내가 뜬다", async (p) => {
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator("[data-testid=onboarding]").count(), 0);
+  await p.evaluate(() => window.__kirokuMock.emitMicPermissionNeeded());
+  await p.waitForSelector("[data-testid=onboarding]");
+}, { query: "mic=denied" });
+
+await test("전사 언어: 녹음 전에는 update_settings, 녹음 중에는 set_recording_language 가 호출된다", async (p) => {
+  const sel = "[data-testid=record-language]";
+  assert.equal(await p.inputValue(sel), "ko");
+  assert.deepEqual(await p.locator(`${sel} option`).evaluateAll((os) => os.map((o) => o.value)), ["ko", "en", "ja", "auto"]);
+  await p.selectOption(sel, "en");
+  await p.waitForFunction(() => window.__kirokuMock.calls.some((c) => c.name === "update_settings"));
+  await p.waitForFunction(async () => (await window.__kirokuMock.getSettings()).language === "en");
+  assert.equal((await settingsOf(p)).language, "en");
+  assert.equal((await calls(p)).filter((c) => c.name === "set_recording_language").length, 0);
+
+  await p.click("[data-testid=start-recording]");
+  await p.waitForSelector("[data-testid=recording-active]");
+  assert.equal(await p.inputValue(sel), "en", "녹음 중에는 이 녹음의 언어를 표시합니다");
+  const before = (await calls(p)).filter((c) => c.name === "update_settings").length;
+  await p.selectOption(sel, "ja");
+  await p.waitForFunction(() => document.querySelector("[data-testid=record-language]").value === "ja" && window.__kirokuMock.calls.some((c) => c.name === "set_recording_language"));
+  const after = await calls(p);
+  assert.deepEqual(after.find((c) => c.name === "set_recording_language").args, ["ja"]);
+  assert.equal(after.filter((c) => c.name === "update_settings").length, before, "녹음 중에는 update_settings 를 호출하지 않습니다");
+  assert.equal(await p.inputValue(sel), "ja");
+  assert.equal((await settingsOf(p)).language, "ja");
+  await p.click("[data-testid=stop-recording]");
+  await p.waitForSelector("[data-testid=stop-dialog]");
+  assert.equal(await p.inputValue(sel), "ja", "마지막으로 선택한 언어가 다음 녹음의 기본값입니다");
+});
+
+await test("설정: 전사 언어는 없고, 실행 후 곧바로 녹음 시작을 켜고 끌 수 있다", async (p) => {
+  await p.click("[data-testid=open-settings]");
+  await p.waitForSelector("[data-testid=device-select]");
+  assert.equal(await p.locator("[data-testid=language-select]").count(), 0);
+  const box = "[data-testid=record-on-launch]";
+  assert.equal(await p.isChecked(box), false);
+  await p.click(box);
+  await p.waitForFunction(() => document.querySelector("[data-testid=record-on-launch]").checked === true);
+  assert.equal((await settingsOf(p)).record_on_launch, true);
+  await p.click(box);
+  await p.waitForFunction(() => document.querySelector("[data-testid=record-on-launch]").checked === false);
+  assert.equal((await settingsOf(p)).record_on_launch, false);
+});
+
+await test("실행 후 곧바로 녹음: 조건이 맞으면 한 번 시작하고, 화면을 다시 불러와도 다시 시작하지 않는다", async (p) => {
+  await p.waitForSelector("[data-testid=recording-active]");
+  assert.equal((await calls(p)).filter((c) => c.name === "start_recording").length, 1);
+  assert.equal(await p.inputValue("[data-testid=record-language]"), "ko");
+  await p.reload();
+  await p.waitForSelector("[data-testid=start-recording]");
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator("[data-testid=recording-active]").count(), 0, "다시 불러온 뒤에 녹음이 시작되었습니다");
+  assert.equal((await calls(p)).filter((c) => c.name === "start_recording").length, 0);
+}, { query: "record_on_launch=1" });
+
+await test("실행 후 곧바로 녹음: 마이크 권한이 없으면 시작하지 않는다", async (p) => {
+  await p.waitForSelector("[data-testid=notice-mic]");
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator("[data-testid=recording-active]").count(), 0);
+  assert.equal((await calls(p)).filter((c) => c.name === "start_recording").length, 0);
+}, { query: "record_on_launch=1&mic=denied" });
+
+await test("실행 후 곧바로 녹음: 첫 실행 안내를 마치기 전에는 시작하지 않는다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  await p.click("[data-testid=onboarding-start]");
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator("[data-testid=recording-active]").count(), 0);
+  assert.equal((await calls(p)).filter((c) => c.name === "start_recording").length, 0);
+}, { query: "record_on_launch=1&onboarding=0" });
+
+await test("커넥터를 찾을 수 없으면: 왼쪽 칸 알림, 설정의 안내와 커넥터 폴더 열기", async (p) => {
+  await p.waitForSelector("[data-testid=notice-connectors]");
+  assert.ok(await p.locator("[data-testid=settings-alert]").isVisible());
+  assert.equal(await p.locator("[data-testid=notice-mic]").count(), 0);
+  await p.click("[data-testid=notice-connectors]");
+  await p.waitForSelector("[data-testid=settings]");
+  for (const cap of ["transcription", "diarization", "speaker_embedding"]) {
+    await p.waitForSelector(`[data-testid=connector-missing-${cap}]`);
+  }
+  const body = await text(p, "[data-testid=connector-missing-transcription]");
+  assert.ok(body.includes("local-transcriber"), body);
+  assert.ok(body.includes("install-connectors.sh"), body);
+  await p.click("[data-testid=reveal-connectors-transcription]");
+  assert.equal((await calls(p)).filter((c) => c.name === "reveal_connectors_folder").length, 1);
+}, { query: "connectors=missing" });
+
+await test("커넥터를 찾을 수 없으면: 시작 안내에 기능별 상태와 설정에서 준비하기가 표시된다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  const states = await p.locator("[data-testid^=onboarding-connector-]").evaluateAll((els) => els.map((e) => e.getAttribute("data-state")));
+  assert.deepEqual(states, ["missing", "missing", "missing"]);
+  assert.ok((await text(p, "[data-testid=onboarding-connectors]")).includes("회의록은 만들어지지 않으며"));
+  await p.click("[data-testid=onboarding-prepare]");
+  await p.waitForSelector("[data-testid=onboarding]", { state: "detached" });
+  await p.waitForSelector("[data-testid=settings]");
+  assert.equal((await settingsOf(p)).onboarding_done, true);
+}, { query: "connectors=missing&onboarding=0" });
+
+await test("시작 안내: 설치할 항목이 있는 커넥터는 그렇게 표시된다", async (p) => {
+  await p.waitForSelector("[data-testid=onboarding]");
+  const states = await p.locator("[data-testid^=onboarding-connector-]").evaluateAll((els) => els.map((e) => e.getAttribute("data-state")));
+  assert.deepEqual(states, ["ready", "ready", "installable"]);
+}, { query: "onboarding=0" });
+
+await test("오류 경계: 화면이 죽으면 안내와 오류 내용과 다시 불러오기가 표시된다", async (p) => {
+  await p.waitForSelector("[data-testid=error-boundary]");
+  assert.ok((await text(p, "[data-testid=error-boundary]")).includes("녹음과 처리는 앱 안에서 계속 진행"));
+  assert.ok((await text(p, "[data-testid=error-detail]")).trim().length > 0);
+  assert.equal(await p.locator("[data-testid=start-recording]").count(), 0);
+  const loaded = p.waitForEvent("load");
+  await p.click("[data-testid=error-reload]");
+  await loaded;
+  await p.waitForSelector("[data-testid=error-boundary]");
+}, { query: "crash=1", allowErrors: true, also: ["webkit"] });
 
 await test("날짜 범위 필터링", async (p) => {
   await p.fill("[data-testid=range-from]", "2026-12-14");
@@ -251,7 +468,7 @@ await test("설정: 첫 버전에는 고유명사 목록이 보이지 않는다"
 });
 
 await test("화자 구분만 실패한 회의: 수정할 수 있고, 안내와 다시 시도가 표시된다", async (p) => {
-  assert.ok(await p.locator('[data-meeting-id="mock-diar-failed"] [data-testid=no-diarization-badge]').isVisible());
+  await p.waitForSelector('[data-meeting-id="mock-diar-failed"] [data-testid=no-diarization-badge]');
   await openMeeting(p, "mock-diar-failed");
   await p.waitForSelector("[data-testid=diarization-failed-banner]");
   assert.equal(await text(p, "[data-testid=meeting-status]"), "완료");
@@ -294,7 +511,7 @@ await test("긴 회의: 3,000개 발화 중 그려지는 DOM은 보이는 범위
   assert.ok(timing.worst < 100, `가장 느린 프레임 ${timing.worst}ms`);
 });
 
-await browser.close();
+for (const b of Object.values(browsers)) await b.close();
 server.stop();
 const failed = results.filter(([, ok]) => !ok);
 console.log(`\n${results.length - failed.length}/${results.length} 통과`);

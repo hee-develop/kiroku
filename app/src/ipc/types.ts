@@ -3,6 +3,7 @@ export type StepState = "pending" | "running" | "done" | "failed" | "skipped";
 export type MeetingStatus = "recording" | "processing" | "ready" | "failed" | "unreadable";
 export type AudioState = "lossless" | "compressed" | "deleted";
 export type SpeakerLink = "unassigned" | "confirmed" | "auto" | "guess";
+export type MicPermission = "granted" | "denied" | "undetermined";
 
 export const STEPS: readonly Step[] = ["transcription", "diarization", "embedding", "merge"];
 
@@ -81,6 +82,7 @@ export interface RecordingState {
   meeting_id: string;
   started_at: string;
   device_name: string;
+  language: string;
 }
 
 export interface InputDevice {
@@ -116,6 +118,8 @@ export interface Settings {
   language: string;
   input_device: string | null;
   last_project: string;
+  record_on_launch: boolean;
+  onboarding_done: boolean;
 }
 
 export interface CommandError {
@@ -138,6 +142,7 @@ export interface SpeakerChoice {
 
 export interface EventMap {
   "recording-state": RecordingState | null;
+  "mic-permission-needed": null;
   "recording-level": { rms: number; peak: number };
   "recording-stopped": { meeting_id: string };
   "meeting-changed": { meeting_id: string };

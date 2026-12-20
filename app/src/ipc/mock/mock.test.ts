@@ -218,3 +218,56 @@ describe("export", () => {
     expect(txt).toContain("[00:00] 김민수: 안녕하세요");
   });
 });
+
+describe("mic permission, recording language and first run", () => {
+  const make = (o: Parameters<typeof createMockApi>[0] = {}) => createMockApi({ latencyMs: 0, ...o });
+
+  it("defaults keep the existing flows working", async () => {
+    const api = make();
+    expect(await api.getMicPermission()).toBe("granted");
+    const s = await api.getSettings();
+    expect(s).toMatchObject({ record_on_launch: false, onboarding_done: true, language: "ko" });
+    api.dispose();
+  });
+
+  it("refuses to start without permission and does not create a meeting", async () => {
+    const api = make({ micPermission: "denied" });
+    const before = (await api.listMeetings({})).length;
+    await expect(api.startRecording()).rejects.toMatchObject({ code: "mic_permission" });
+    expect((await api.listMeetings({})).length).toBe(before);
+    api.dispose();
+  });
+
+  it("asks only when undetermined and returns the answer", async () => {
+    const api = make({ micPermission: "undetermined", micRequestResult: "denied" });
+    expect(await api.requestMicPermission()).toBe("denied");
+    expect(await api.getMicPermission()).toBe("denied");
+    expect(await api.requestMicPermission()).toBe("denied");
+    api.dispose();
+  });
+
+  it("starts with Settings.language and changes it while recording", async () => {
+    const api = make();
+    await api.updateSettings({ language: "en" });
+    const rec = await api.startRecording();
+    expect(rec.language).toBe("en");
+    const events: unknown[] = [];
+    await api.on("recording-state", (p) => void events.push(p));
+    const changed = await api.setRecordingLanguage("ja");
+    expect(changed.language).toBe("ja");
+    expect((await api.getRecordingState())?.language).toBe("ja");
+    expect((await api.getSettings()).language).toBe("ja");
+    expect(events).toHaveLength(1);
+    await expect(api.setRecordingLanguage("  ")).rejects.toMatchObject({ code: "invalid_input" });
+    await api.stopRecording();
+    await expect(api.setRecordingLanguage("ko")).rejects.toMatchObject({ code: "invalid_state" });
+    api.dispose();
+  });
+
+  it("can start with connectors missing", async () => {
+    const api = make({ connectors: "missing" });
+    const c = await api.checkConnectors();
+    expect(c.every((x) => !x.found && !x.ready && x.name != null)).toBe(true);
+    api.dispose();
+  });
+});
