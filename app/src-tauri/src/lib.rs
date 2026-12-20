@@ -42,7 +42,11 @@ pub fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         commands::update_settings,
         commands::list_input_devices,
         commands::get_recording_state,
+        commands::get_mic_permission,
+        commands::request_mic_permission,
+        commands::open_mic_settings,
         commands::start_recording,
+        commands::set_recording_language,
         commands::stop_recording,
         commands::list_projects,
         commands::create_project,
@@ -67,6 +71,7 @@ pub fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         commands::delete_meeting,
         commands::check_connectors,
         commands::install_connector_items,
+        commands::reveal_connectors_folder,
     ])
 }
 

@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use common::*;
+use kiroku_app_lib::input::SamplesBackend;
+use kiroku_app_lib::platform::MicPermission;
 use kiroku_app_lib::wire::SettingsPatch;
 use kiroku_core::manage::ImportOptions;
 use kiroku_core::testing::write_wav;
@@ -29,7 +31,7 @@ fn record_process_and_read_matches_spec_shapes() {
     assert_eq!(env.host.shown.load(std::sync::atomic::Ordering::SeqCst), 1);
     let states = env.host.named("recording-state");
     assert_eq!(states.len(), 2);
-    assert_eq!(keys(&states[0]), ["device_name", "meeting_id", "started_at"]);
+    assert_eq!(keys(&states[0]), ["device_name", "language", "meeting_id", "started_at"]);
     assert_eq!(states[1], Value::Null);
     assert_eq!(env.host.named("recording-stopped"), vec![json!({ "meeting_id": state.meeting_id })]);
     let levels = env.host.named("recording-level");
@@ -444,7 +446,11 @@ fn settings_patch_semantics() {
     let env = Env::new();
     let svc = &env.service;
     let s = j(&svc.get_settings());
-    assert_eq!(keys(&s), ["data_root", "input_device", "language", "last_project"]);
+    assert_eq!(
+        keys(&s),
+        ["data_root", "input_device", "language", "last_project", "onboarding_done", "record_on_launch"]
+    );
+    assert_eq!((s["record_on_launch"].as_bool(), s["onboarding_done"].as_bool()), (Some(false), Some(false)));
     assert_eq!(s["input_device"], Value::Null);
     let s = j(&svc.update_settings(patch(json!({ "input_device": "dev1", "language": "en" }))).unwrap());
     assert_eq!((s["input_device"].as_str(), s["language"].as_str()), (Some("dev1"), Some("en")));
@@ -454,7 +460,11 @@ fn settings_patch_semantics() {
     assert_eq!(s["input_device"], Value::Null);
     assert_eq!(svc.update_settings(patch(json!({ "language": " " }))).unwrap_err().code, "invalid_input");
     assert_eq!(svc.update_settings(patch(json!({ "data_root": "상대/경로" }))).unwrap_err().code, "invalid_input");
+    let s = j(&svc.update_settings(patch(json!({ "record_on_launch": true, "onboarding_done": true }))).unwrap());
+    assert_eq!((s["record_on_launch"].as_bool(), s["onboarding_done"].as_bool()), (Some(true), Some(true)));
+    assert_eq!(s["language"], "ko");
     let on_disk: Value = serde_json::from_slice(&std::fs::read(env.paths.settings_file()).unwrap()).unwrap();
+    assert_eq!((on_disk["record_on_launch"].as_bool(), on_disk["onboarding_done"].as_bool()), (Some(true), Some(true)));
     assert_eq!(on_disk["language"], "ko");
     assert!(on_disk["connectors"]["transcription"]["name"] == "fake-tr");
     assert_eq!(svc.list_input_devices().unwrap().len(), 1);
@@ -559,6 +569,12 @@ fn failing_input_device_leaves_no_meeting_behind() {
         ) -> Result<Box<dyn kiroku_app_lib::input::InputSession>, kiroku_app_lib::input::InputError> {
             Err(kiroku_app_lib::input::InputError("사용할 수 있는 입력 장치가 없습니다.".into()))
         }
+        fn permission(&self) -> MicPermission {
+            MicPermission::Granted
+        }
+        fn request_permission(&self) -> MicPermission {
+            MicPermission::Granted
+        }
     }
     let env = Env::new();
     let service = kiroku_app_lib::service::Service::new(
@@ -572,4 +588,118 @@ fn failing_input_device_leaves_no_meeting_behind() {
     assert_eq!(err.code, "input_device");
     assert!(err.message.contains("입력 장치"));
     assert!(service.list_meetings(None, None, None).unwrap().is_empty());
+}
+
+#[test]
+fn old_settings_file_without_new_fields_loads_with_defaults() {
+    let env = Env::new();
+    // 두 필드가 없는 옛 파일을 서비스가 새로 열면서 읽는다
+    std::fs::write(
+        env.paths.settings_file(),
+        serde_json::to_vec(&json!({ "schema": 1, "data_root": env.data_root(), "future": 1 })).unwrap(),
+    )
+    .unwrap();
+    let svc = kiroku_app_lib::service::Service::new(
+        env.paths.clone(),
+        fast_options(),
+        std::sync::Arc::new(TestHost::default()),
+        std::sync::Arc::new(SamplesBackend::sine(16000, 1, 1.0)),
+    )
+    .unwrap();
+    let s = j(&svc.get_settings());
+    assert_eq!((s["record_on_launch"].as_bool(), s["onboarding_done"].as_bool()), (Some(false), Some(false)));
+    assert_eq!(s["language"], "ko");
+    svc.update_settings(patch(json!({ "onboarding_done": true }))).unwrap();
+    let on_disk: Value = serde_json::from_slice(&std::fs::read(env.paths.settings_file()).unwrap()).unwrap();
+    assert_eq!(on_disk["future"], 1);
+    assert_eq!(on_disk["onboarding_done"], true);
+}
+
+#[test]
+fn recording_is_refused_without_mic_permission_and_leaves_nothing() {
+    for denied in [MicPermission::Denied, MicPermission::Undetermined] {
+        let input = SamplesBackend::sine(16000, 1, 3.0).with_permission(denied);
+        let env = Env::with_input(input.clone());
+        assert_eq!(env.service.get_mic_permission(), denied);
+        let err = env.service.start_recording().unwrap_err();
+        assert_eq!(err.code, "mic_permission");
+        assert!(err.message.contains("마이크"));
+        assert!(env.service.get_recording_state().is_none());
+        assert!(env.service.list_meetings(None, None, None).unwrap().is_empty());
+        let folders: Vec<_> = walk(&env.data_root()).into_iter().filter(|p| p.ends_with("meeting.json")).collect();
+        assert!(folders.is_empty(), "회의 폴더가 생겼다: {folders:?}");
+        assert!(env.host.named("recording-state").is_empty());
+        assert!(env.host.recording.lock().unwrap().is_empty());
+        // 허용된 뒤에는 녹음할 수 있다
+        input.set_permission(MicPermission::Granted);
+        env.service.start_recording().unwrap();
+        env.service.stop_recording().unwrap();
+        env.wait_idle();
+    }
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(walk(&p));
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn recording_language_starts_from_settings_and_can_change_while_recording() {
+    let env = Env::new();
+    let svc = &env.service;
+    svc.update_settings(patch(json!({ "language": "en" }))).unwrap();
+    let state = svc.start_recording().unwrap();
+    assert_eq!(state.language, "en");
+    assert_eq!(svc.get_recording_state().unwrap().language, "en");
+
+    assert_eq!(svc.set_recording_language("  ").unwrap_err().code, "invalid_input");
+    env.host.clear();
+    let next = svc.set_recording_language(" ja ").unwrap();
+    assert_eq!(next.language, "ja");
+    assert_eq!(next.meeting_id, state.meeting_id);
+    assert_eq!(svc.get_recording_state().unwrap(), next);
+    assert_eq!(svc.get_settings().language, "ja");
+    let on_disk: Value = serde_json::from_slice(&std::fs::read(env.paths.settings_file()).unwrap()).unwrap();
+    assert_eq!(on_disk["language"], "ja");
+    let events = env.host.named("recording-state");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["language"], "ja");
+    assert_eq!(events[0]["meeting_id"], state.meeting_id.as_str());
+
+    // 끝낸 뒤 전사 요청이 바뀐 언어를 쓴다
+    let id = svc.stop_recording().unwrap().id;
+    env.wait_idle();
+    assert_eq!(svc.get_meeting(&id).unwrap().language, "ja");
+    let requests = std::fs::read_to_string(env.paths.connector_data_dir("fake-tr").join("requests.jsonl")).unwrap();
+    let first: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
+    assert_eq!(first["capability"], "transcription");
+    assert_eq!(first["options"]["language"], "ja");
+
+    // 녹음 중이 아니면 거절하고 설정은 그대로다
+    let err = svc.set_recording_language("ko").unwrap_err();
+    assert_eq!(err.code, "invalid_state");
+    assert_eq!(svc.get_settings().language, "ja");
+    // 다음 녹음은 마지막으로 선택한 언어로 시작한다
+    assert_eq!(svc.start_recording().unwrap().language, "ja");
+    svc.stop_recording().unwrap();
+    env.wait_idle();
+}
+
+#[test]
+fn connectors_folder_is_created_on_demand() {
+    let env = Env::new();
+    std::fs::remove_dir_all(&env.paths.connectors_dir).unwrap();
+    let dir = env.service.connectors_folder().unwrap();
+    assert_eq!(dir, env.paths.connectors_dir);
+    assert!(dir.is_dir());
 }

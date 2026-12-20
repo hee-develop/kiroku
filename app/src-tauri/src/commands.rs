@@ -8,6 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::app_host::MAIN_WINDOW;
 use crate::error::{CommandError, CommandResult};
+use crate::platform::MicPermission;
 use crate::service::Service;
 use crate::wire::{self, SettingsPatch};
 
@@ -42,6 +43,38 @@ pub async fn list_input_devices(state: Svc<'_>) -> CommandResult<Vec<wire::Input
 #[tauri::command(rename_all = "snake_case")]
 pub async fn get_recording_state(state: Svc<'_>) -> CommandResult<Option<wire::RecordingState>> {
     run(&state, |s| Ok(s.get_recording_state())).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn get_mic_permission(state: Svc<'_>) -> CommandResult<MicPermission> {
+    run(&state, |s| Ok(s.get_mic_permission())).await
+}
+
+/// 운영체제의 권한 창이 떠 있는 동안 기다리므로 블로킹 스레드에서 돈다.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn request_mic_permission(state: Svc<'_>) -> CommandResult<MicPermission> {
+    run(&state, |s| Ok(s.request_mic_permission())).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn open_mic_settings() -> CommandResult<()> {
+    crate::platform::open_mic_settings()
+        .map_err(|e| CommandError::new("io", format!("시스템 설정을 열지 못했습니다: {e}")))
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_recording_language(state: Svc<'_>, language: String) -> CommandResult<wire::RecordingState> {
+    run(&state, move |s| s.set_recording_language(&language)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reveal_connectors_folder(state: Svc<'_>) -> CommandResult<()> {
+    run(&state, |s| {
+        let dir = s.connectors_folder()?;
+        crate::platform::open_folder(&dir)
+            .map_err(|e| CommandError::new("io", format!("폴더를 열지 못했습니다({}): {e}", dir.display())))
+    })
+    .await
 }
 
 #[tauri::command(rename_all = "snake_case")]

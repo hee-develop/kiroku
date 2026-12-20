@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::app_host::{show_main_window, TauriHost, TrayControls};
@@ -26,6 +26,12 @@ pub fn toggle_recording(app: &AppHandle) {
         };
         if let Err(e) = result {
             show_main_window(&app);
+            if e.code == "mic_permission" {
+                if let Err(err) = app.emit("mic-permission-needed", serde_json::Value::Null) {
+                    eprintln!("이벤트를 보내지 못했습니다(mic-permission-needed): {err}");
+                }
+                return;
+            }
             app.dialog().message(e.message).title("Kiroku").kind(MessageDialogKind::Error).show(|_| {});
         }
     });

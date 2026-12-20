@@ -2,13 +2,14 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
+use crate::platform::{self, MicPermission};
 use crate::wire::InputDevice;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +38,10 @@ pub trait InputBackend: Send + Sync {
     fn list_devices(&self) -> Result<Vec<InputDevice>, InputError>;
     /// `device_id`가 없거나 찾을 수 없으면 시스템 기본 입력을 연다.
     fn open(&self, device_id: Option<&str>) -> Result<Box<dyn InputSession>, InputError>;
+    /// 마이크 권한의 지금 상태. 권한 창을 띄우지 않는다.
+    fn permission(&self) -> MicPermission;
+    /// 아직 묻지 않았으면 운영체제의 권한 창을 띄우고 답을 기다린다. 오래 막힐 수 있다.
+    fn request_permission(&self) -> MicPermission;
 }
 
 pub trait InputSession: Send {
@@ -60,6 +65,14 @@ fn device_name(d: &cpal::Device) -> String {
 }
 
 impl InputBackend for CpalBackend {
+    fn permission(&self) -> MicPermission {
+        platform::mic_permission()
+    }
+
+    fn request_permission(&self) -> MicPermission {
+        platform::request_mic_permission()
+    }
+
     fn list_devices(&self) -> Result<Vec<InputDevice>, InputError> {
         let host = cpal::default_host();
         let default_id = host.default_input_device().and_then(|d| d.id().ok()).map(|id| id.to_string());
@@ -192,6 +205,8 @@ pub struct SamplesBackend {
     pub channels: u16,
     pub samples: Arc<Vec<f32>>,
     pub pace: Pace,
+    /// 시험이 교체할 수 있는 권한 상태. 기본은 `Granted`
+    pub permission: Arc<Mutex<MicPermission>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -218,6 +233,7 @@ impl SamplesBackend {
             channels,
             samples: Arc::new(samples),
             pace: Pace::Instant,
+            permission: Arc::new(Mutex::new(MicPermission::Granted)),
         }
     }
 
@@ -242,12 +258,23 @@ impl SamplesBackend {
             channels: spec.channels,
             samples: Arc::new(samples),
             pace,
+            permission: Arc::new(Mutex::new(MicPermission::Granted)),
         })
     }
 
     pub fn with_pace(mut self, pace: Pace) -> Self {
         self.pace = pace;
         self
+    }
+
+    pub fn with_permission(self, permission: MicPermission) -> Self {
+        self.set_permission(permission);
+        self
+    }
+
+    /// 복제본과도 공유된다.
+    pub fn set_permission(&self, permission: MicPermission) {
+        *self.permission.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = permission;
     }
 }
 
@@ -258,6 +285,15 @@ impl InputBackend for SamplesBackend {
 
     fn open(&self, _device_id: Option<&str>) -> Result<Box<dyn InputSession>, InputError> {
         Ok(Box::new(self.clone()))
+    }
+
+    fn permission(&self) -> MicPermission {
+        *self.permission.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// 가짜 입력은 권한 창을 띄우지 않고 지금 상태를 그대로 돌려준다.
+    fn request_permission(&self) -> MicPermission {
+        self.permission()
     }
 }
 

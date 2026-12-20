@@ -513,6 +513,12 @@ pub struct Settings {
     pub last_project: String,
     #[serde(default)]
     pub connectors: ConnectorSettings,
+    /// 앱을 실행하면 곧바로 녹음을 시작한다
+    #[serde(default)]
+    pub record_on_launch: bool,
+    /// 첫 실행 안내를 마쳤는지
+    #[serde(default)]
+    pub onboarding_done: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -554,6 +560,8 @@ impl Settings {
                 speaker_embedding: setting("sherpa-onnx"),
                 extra: Extra::new(),
             },
+            record_on_launch: false,
+            onboarding_done: false,
             extra: Extra::new(),
         }
     }

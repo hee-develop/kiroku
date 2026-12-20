@@ -18,6 +18,7 @@ use serde_json::json;
 use crate::error::{CommandError, CommandResult};
 use crate::host::{emit, Host};
 use crate::input::InputBackend;
+use crate::platform::MicPermission;
 use crate::queue::{locked, ProcessingQueue};
 use crate::recorder::{Level, Recorder};
 use crate::wire::{self, SettingsPatch};
@@ -192,6 +193,12 @@ impl Service {
         if let Some(v) = patch.last_project {
             next.last_project = v;
         }
+        if let Some(v) = patch.record_on_launch {
+            next.record_on_launch = v;
+        }
+        if let Some(v) = patch.onboarding_done {
+            next.onboarding_done = v;
+        }
         let new_root = patch.data_root.map(PathBuf::from).filter(|p| *p != old_root);
         if let Some(root) = &new_root {
             if !root.is_absolute() {
@@ -230,10 +237,26 @@ impl Service {
         locked(&self.recording).as_ref().map(|a| a.state.clone())
     }
 
+    pub fn get_mic_permission(&self) -> MicPermission {
+        self.backend.permission()
+    }
+
+    /// 아직 묻지 않았으면 운영체제의 권한 창이 닫힐 때까지 기다린다. 블로킹 스레드에서 호출한다.
+    pub fn request_mic_permission(&self) -> MicPermission {
+        self.backend.request_permission()
+    }
+
     pub fn start_recording(&self) -> CommandResult<wire::RecordingState> {
         let mut slot = locked(&self.recording);
         if slot.is_some() {
             return Err(CommandError::new("already_recording", "이미 녹음 중입니다."));
+        }
+        // 권한이 없으면 입력 장치를 열지 않는다(운영체제가 안내 없이 권한 창을 띄우지 않게 한다).
+        if self.backend.permission() != MicPermission::Granted {
+            return Err(CommandError::new(
+                "mic_permission",
+                "마이크 권한이 필요합니다. 마이크 사용을 허용한 뒤 다시 시도해 주세요.",
+            ));
         }
         let core = self.core();
         let settings = rlock(&self.settings).clone();
@@ -266,6 +289,7 @@ impl Service {
             meeting_id: created.id,
             started_at: wire::rfc3339(&started_at),
             device_name: format.device_name,
+            language: settings.language.clone(),
         };
         *slot = Some(ActiveRecording { state: state.clone(), dir: created.dir, core, recorder });
         drop(slot);
@@ -273,6 +297,36 @@ impl Service {
         emit(&*self.host, "recording-state", &Some(&state));
         emit(&*self.host, "meetings-changed", &serde_json::Value::Null);
         Ok(state)
+    }
+
+    /// 녹음 중인 회의의 전사 언어를 바꾸고 `Settings.language`도 같은 값으로 맞춘다.
+    pub fn set_recording_language(&self, language: &str) -> CommandResult<wire::RecordingState> {
+        let language = language.trim();
+        if language.is_empty() {
+            return Err(CommandError::invalid_input("전사 언어가 비어 있습니다."));
+        }
+        let mut slot = locked(&self.recording);
+        let active = slot.as_mut().ok_or_else(|| CommandError::invalid_state("녹음 중이 아닙니다."))?;
+        active.core.set_language(&active.dir, language)?;
+        let mut next = rlock(&self.settings).clone();
+        if next.language != language {
+            next.language = language.to_string();
+            next.save(&self.paths)?;
+            *wlock(&self.settings) = next;
+        }
+        active.state.language = language.to_string();
+        let state = active.state.clone();
+        drop(slot);
+        emit(&*self.host, "recording-state", &Some(&state));
+        Ok(state)
+    }
+
+    /// 커넥터 폴더. 없으면 만든다.
+    pub fn connectors_folder(&self) -> CommandResult<PathBuf> {
+        let dir = self.paths.connectors_dir.clone();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| CommandError::new("io", format!("커넥터 폴더를 만들지 못했습니다({}): {e}", dir.display())))?;
+        Ok(dir)
     }
 
     /// 화면의 버튼이든 메뉴바든 이 메서드로 끝낸다.
