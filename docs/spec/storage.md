@@ -228,6 +228,8 @@
   "last_project": "미분류",
   "input_device": null,
   "transcription_terms": false,
+  "record_on_launch": false,
+  "onboarding_done": false,
   "connectors": {
     "transcription": {"name": "whisper-cpp", "config": {}},
     "diarization": {"name": "sherpa-onnx", "config": {}},
@@ -236,7 +238,7 @@
 }
 ```
 
-`input_device`는 녹음에 쓸 입력 장치이고 `null`이면 시스템 기본 입력이다. `transcription_terms`는 고유명사 목록을 전사에도 넘길지 여부이며 기본값은 `false`다. 기능마다 쓸 커넥터의 이름과 그 커넥터에 넘길 `config`를 적는다. 기능에 커넥터가 설정되어 있지 않으면 그 기능의 단계는 `skipped`가 된다. 파일이 없으면 위 예시에서 `data_root`만 `~/Documents/Kiroku`의 절대 경로로 바꾼 값을 기본값으로 쓴다.
+`language`는 마지막으로 선택한 전사 언어이며 다음 녹음이 이 언어로 시작한다(녹음 화면에서 바꾸면 이 값도 바뀐다). `input_device`는 녹음에 쓸 입력 장치이고 `null`이면 시스템 기본 입력이다. `record_on_launch`는 앱을 실행하면 곧바로 녹음을 시작할지이고, `onboarding_done`은 첫 실행 안내를 마쳤는지이며, 둘 다 기본값은 `false`다. 두 필드가 없는 옛 파일도 읽을 수 있고 없으면 `false`로 본다. `transcription_terms`는 고유명사 목록을 전사에도 넘길지 여부이며 기본값은 `false`다. 기능마다 쓸 커넥터의 이름과 그 커넥터에 넘길 `config`를 적는다. 기능에 커넥터가 설정되어 있지 않으면 그 기능의 단계는 `skipped`가 된다. 파일이 없으면 위 예시에서 `data_root`만 `~/Documents/Kiroku`의 절대 경로로 바꾼 값을 기본값으로 쓴다.
 
 ## 11. 쓰기 규칙
 
