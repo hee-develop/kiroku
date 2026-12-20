@@ -466,6 +466,16 @@ impl Kiroku {
         Ok(new_dir)
     }
 
+    /// 회의의 전사 언어를 바꾼다. 다음에 전사 단계가 돌 때 이 값을 쓴다.
+    pub fn set_language(&self, dir: &Path, language: &str) -> Result<()> {
+        let language = language.trim();
+        if language.is_empty() {
+            return Err(Error::InvalidInput("전사 언어가 비어 있습니다".into()));
+        }
+        self.require_meeting_dir(dir)?;
+        self.modify_meeting(dir, |m| m.language = language.to_string())
+    }
+
     pub fn set_speaker_count_hint(&self, dir: &Path, hint: Option<u32>) -> Result<()> {
         self.modify_meeting(dir, |m| m.speaker_count_hint = hint)
     }

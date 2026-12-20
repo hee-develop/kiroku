@@ -98,6 +98,7 @@ pub struct RecordingState {
     pub meeting_id: String,
     pub started_at: String,
     pub device_name: String,
+    pub language: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -135,6 +136,8 @@ pub struct Settings {
     pub language: String,
     pub input_device: Option<String>,
     pub last_project: String,
+    pub record_on_launch: bool,
+    pub onboarding_done: bool,
 }
 
 /// `Partial<Settings>`. `input_device`는 `null`을 보내면 시스템 기본으로 되돌리는 뜻이라 값이 없는 것과 구별한다.
@@ -145,6 +148,8 @@ pub struct SettingsPatch {
     #[serde(default, deserialize_with = "present_or_null")]
     pub input_device: Option<Option<String>>,
     pub last_project: Option<String>,
+    pub record_on_launch: Option<bool>,
+    pub onboarding_done: Option<bool>,
 }
 
 fn present_or_null<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
@@ -304,6 +309,8 @@ pub fn settings(s: &CoreSettings) -> Settings {
         language: s.language.clone(),
         input_device: s.input_device.clone(),
         last_project: s.last_project.clone(),
+        record_on_launch: s.record_on_launch,
+        onboarding_done: s.onboarding_done,
     }
 }
 

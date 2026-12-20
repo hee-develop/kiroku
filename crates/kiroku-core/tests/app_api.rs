@@ -88,6 +88,31 @@ fn settings_carry_input_device_and_unknown_fields() {
 }
 
 #[test]
+fn launch_and_onboarding_flags_default_to_false_and_round_trip() {
+    let env = Env::new();
+    // 두 필드가 없는 옛 파일도 읽힌다
+    std::fs::write(
+        env.paths.settings_file(),
+        br#"{"schema":1,"data_root":"/x","future":{"a":1}}"#,
+    )
+    .unwrap();
+    let mut s = Settings::load(&env.paths).unwrap();
+    assert_eq!((s.record_on_launch, s.onboarding_done), (false, false));
+    s.record_on_launch = true;
+    s.onboarding_done = true;
+    s.save(&env.paths).unwrap();
+    let v: Value =
+        serde_json::from_slice(&std::fs::read(env.paths.settings_file()).unwrap()).unwrap();
+    assert_eq!(
+        (&v["record_on_launch"], &v["onboarding_done"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(v["future"]["a"], 1);
+    let s = Settings::load(&env.paths).unwrap();
+    assert_eq!((s.record_on_launch, s.onboarding_done), (true, true));
+}
+
+#[test]
 fn local_date_filter_is_inclusive_on_both_ends() {
     use chrono::TimeZone;
     let env = Env::new();

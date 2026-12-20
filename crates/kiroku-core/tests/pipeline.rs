@@ -534,6 +534,30 @@ fn options_reach_the_connector() {
 }
 
 #[test]
+fn changed_meeting_language_reaches_transcription_and_keeps_unknown_fields() {
+    let env = Env::new();
+    let k = env.open();
+    let dir = imported(&env, &k, 10.0);
+    let path = dir.join("meeting.json");
+    let mut m = read(&dir, "meeting.json");
+    m["from_the_future"] = json!({"n": 1});
+    std::fs::write(&path, serde_json::to_vec(&m).unwrap()).unwrap();
+    k.set_language(&dir, " en ").unwrap();
+    let m = read(&dir, "meeting.json");
+    assert_eq!(
+        (m["language"].as_str(), m["from_the_future"]["n"].as_i64()),
+        (Some("en"), Some(1))
+    );
+    assert!(!dir.join("meeting.json.tmp").exists());
+    process(&k, &dir, None);
+    assert_eq!(env.requests("fake-tr")[0]["options"]["language"], "en");
+    assert_eq!(
+        k.set_language(&dir, "  ").unwrap_err().kind(),
+        kiroku_core::ErrorKind::InvalidInput
+    );
+}
+
+#[test]
 fn terms_are_not_sent_to_transcription_by_default() {
     let env = Env::new();
     assert!(!env.settings.transcription_terms);

@@ -17,7 +17,13 @@ struct Harness {
 }
 
 fn harness() -> Harness {
-    let env = Env::with_input(kiroku_app_lib::input::SamplesBackend::sine(16000, 1, 20.0));
+    harness_with(kiroku_app_lib::input::SamplesBackend::sine(16000, 1, 20.0))
+}
+
+fn harness_with(input: kiroku_app_lib::input::SamplesBackend) -> Harness {
+    // 시험이 Finder나 시스템 설정을 실제로 열지 않게 한다.
+    std::env::set_var("KIROKU_DEBUG_NO_OPEN", "1");
+    let env = Env::with_input(input);
     let app = register(mock_builder()).build(mock_context(noop_assets())).unwrap();
     app.manage(env.service.clone());
     let webview = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build().unwrap();
@@ -122,4 +128,46 @@ fn every_command_takes_snake_case_arguments_and_returns_spec_shapes() {
     assert_eq!(s["audio_state"], "deleted");
     assert_eq!(h.call("delete_meeting", json!({ "meeting_id": id })).unwrap(), Value::Null);
     assert_eq!(h.call("get_meeting", json!({ "meeting_id": id })).unwrap_err()["code"], "not_found");
+}
+
+#[test]
+fn mic_permission_and_language_commands_are_registered_and_shaped() {
+    use kiroku_app_lib::input::SamplesBackend;
+    use kiroku_app_lib::platform::MicPermission;
+    let input = SamplesBackend::sine(16000, 1, 20.0).with_permission(MicPermission::Undetermined);
+    let h = harness_with(input.clone());
+
+    let s = h.call("get_settings", json!({})).unwrap();
+    assert_eq!((s["record_on_launch"].as_bool(), s["onboarding_done"].as_bool()), (Some(false), Some(false)));
+    let s =
+        h.call("update_settings", json!({ "patch": { "record_on_launch": true, "onboarding_done": true } })).unwrap();
+    assert_eq!((s["record_on_launch"].as_bool(), s["onboarding_done"].as_bool()), (Some(true), Some(true)));
+
+    assert_eq!(h.call("get_mic_permission", json!({})).unwrap(), "undetermined");
+    // 가짜 입력은 권한 창을 띄우지 않고 지금 상태를 돌려준다
+    assert_eq!(h.call("request_mic_permission", json!({})).unwrap(), "undetermined");
+    assert_eq!(h.call("open_mic_settings", json!({})).unwrap(), Value::Null);
+    let err = h.call("start_recording", json!({})).unwrap_err();
+    assert_eq!(err["code"], "mic_permission");
+    assert!(err["message"].as_str().unwrap().contains("마이크"));
+    input.set_permission(MicPermission::Denied);
+    assert_eq!(h.call("get_mic_permission", json!({})).unwrap(), "denied");
+    assert_eq!(h.call("start_recording", json!({})).unwrap_err()["code"], "mic_permission");
+    input.set_permission(MicPermission::Granted);
+    assert_eq!(h.call("get_mic_permission", json!({})).unwrap(), "granted");
+
+    assert_eq!(h.call("set_recording_language", json!({ "language": "en" })).unwrap_err()["code"], "invalid_state");
+    let state = h.call("start_recording", json!({})).unwrap();
+    assert_eq!(state["language"], "ko");
+    assert_eq!(h.call("set_recording_language", json!({ "language": "" })).unwrap_err()["code"], "invalid_input");
+    let next = h.call("set_recording_language", json!({ "language": "en" })).unwrap();
+    assert_eq!((next["language"].as_str(), next["meeting_id"].as_str()), (Some("en"), state["meeting_id"].as_str()));
+    assert_eq!(h.call("get_recording_state", json!({})).unwrap(), next);
+    assert_eq!(h.call("get_settings", json!({})).unwrap()["language"], "en");
+    h.call("stop_recording", json!({})).unwrap();
+    h.env.wait_idle();
+
+    std::fs::remove_dir_all(&h.env.paths.connectors_dir).unwrap();
+    assert_eq!(h.call("reveal_connectors_folder", json!({})).unwrap(), Value::Null);
+    assert!(h.env.paths.connectors_dir.is_dir());
 }
