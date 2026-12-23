@@ -12,8 +12,22 @@
 KIROKU_SIGNING_NAME="Kiroku Self-Signed"
 KIROKU_BUNDLE_ID="app.kiroku.desktop"
 
+# 번들 이름 규칙(한 곳에서 정한다. 빌드 스크립트와 설치 스크립트가 함께 쓴다).
+# 릴리스는 제품 이름 그대로 Kiroku, 릴리스가 아닌 번들(디버그)은 Kiroku-dev다.
+# 이름만 다르고 번들 식별자는 같다. 식별자가 같아야 지정 요구 사항이 같아 마이크 권한이 따로 묻지 않는다.
+KIROKU_PRODUCT_NAME="Kiroku"
+KIROKU_DEV_PRODUCT_NAME="Kiroku-dev"
+
 _signing_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIROKU_FINGERPRINT_FILE="$_signing_dir/identity.sha1"
+
+# 프로필(debug|release)에 맞는 제품 이름. 번들 파일 이름은 여기에 .app을 붙인다.
+product_name_for_profile() {
+  case "$1" in
+    release) printf '%s\n' "$KIROKU_PRODUCT_NAME" ;;
+    *) printf '%s\n' "$KIROKU_DEV_PRODUCT_NAME" ;;
+  esac
+}
 
 # 대상 키체인의 경로. 환경 변수가 없으면 로그인 키체인이다.
 signing_keychain() {
