@@ -35,7 +35,8 @@
 - `scripts/signing/create-identity.sh`: 자체 서명 코드 서명 인증서 `Kiroku Self-Signed`(유효 기간 100년)를 만들어 키체인에 넣고 SHA-1 지문을 `scripts/signing/identity.sha1`에 적는다. 신원이 이미 있으면 만들지 않는다. 지문 파일은 있는데 키체인에 신원이 없으면 "백업한 개인 키를 복원하라"고 안내하며 실패한다(`--force-new`로만 새로 만든다). `--backup <경로>`로 개인 키를 .p12로 백업한다. 대상 키체인은 환경 변수 `KIROKU_SIGNING_KEYCHAIN`으로 바꾼다(기본은 로그인 키체인).
 - `app/scripts/build-release.sh`: 지문 파일과 일치하는 신원이 없으면 빌드 전에 실패한다. 신원은 지문(SHA-1)으로 `APPLE_SIGNING_IDENTITY`에 넘긴다. 빌드 뒤 `codesign --verify --deep --strict`, 지정 요구 사항의 식별자와 leaf 지문, entitlements를 검사한다.
 - `app/scripts/build-dev.sh`: 디버그 번들을 만든다. 고정 신원이 있으면 그것으로, 없으면 임시 서명으로 만들고 어느 쪽인지 출력한다.
-- `scripts/install-app.sh`: 번들을 서명 검사 뒤 `/Applications/Kiroku.app`에 `ditto`로 설치하고 다시 검증한다. 대상 폴더는 인자나 `KIROKU_INSTALL_DIR`로 바꾼다. 실행 중이면 실패한다.
+- `scripts/install-app.sh`: 번들을 서명 검사 뒤 `/Applications/Kiroku.app`에 `ditto`로 설치하고 다시 검증한다. 대상 폴더는 인자나 `KIROKU_INSTALL_DIR`로 바꾼다. 실행 중이면 실패한다. 설치와 설치 뒤 검증을 모두 통과하면 빌드 폴더의 번들을 지운다(검증이 실패하면 남긴다. `--keep`으로 남길 수 있다).
+- 번들 이름 규칙(2026-12-23): 릴리스 번들은 `Kiroku.app`, 디버그 번들은 `Kiroku-dev.app`이다. 이름은 `scripts/signing/common.sh`의 `product_name_for_profile`이 정하고 빌드 스크립트(`bundle_path`)와 설치 스크립트가 함께 쓴다. `tauri.conf.json`의 `productName`은 릴리스 이름(`Kiroku`)이고, 디버그 빌드만 `pnpm tauri build --config '{"productName":"Kiroku-dev"}'`로 덮어쓴다. 번들 식별자는 `app.kiroku.desktop`으로 같아서 지정 요구 사항이 같고 마이크 권한도 따로 묻지 않는다. `--debug`로 설치하면 `Kiroku-dev.app`이 되어 릴리스 앱과 나란히 설치된다.
 - 공용 함수는 `scripts/signing/common.sh`와 `app/scripts/build-common.sh`에 있다.
 
 확인한 사실(임시 키체인에서 실행):
@@ -92,7 +93,7 @@
 
 1. 신원 만들기(한 번만): `scripts/signing/create-identity.sh --backup <백업.p12>` 뒤 `scripts/signing/identity.sha1`을 커밋한다. 이미 있으면 아무것도 만들지 않는다.
 2. 릴리스 빌드: `app/scripts/build-release.sh`. 개발 빌드(디버그 번들): `app/scripts/build-dev.sh`.
-3. 설치: `scripts/install-app.sh`(디버그 번들은 `--debug`). 앱을 종료한 뒤 실행한다. 대상 폴더는 인자나 `KIROKU_INSTALL_DIR`로 바꾼다.
+3. 설치: `scripts/install-app.sh`(디버그 번들은 `--debug`, 설치하면 `Kiroku-dev.app`). 앱을 종료한 뒤 실행한다. 대상 폴더는 인자나 `KIROKU_INSTALL_DIR`로 바꾼다. 설치와 검증을 통과하면 빌드 폴더의 번들을 지우므로 같은 앱이 여러 개로 보이지 않는다. 남기려면 `--keep`을 준다.
 4. `app/scripts/dev-local.sh`(`tauri dev`)가 띄우는 실행 파일은 번들이 아니어서 이 서명을 쓰지 않는다. 권한이 유지되는지는 설치한 앱에서 확인한다.
 
 ## 4. 다음에 할 일
@@ -114,7 +115,8 @@
 - 코어의 공개 API에 짧은 문서 주석이 달려 있다. 줄일지 정한다.
 - 화자 커넥터가 쓰는 임베딩 모델은 중국어 자료로 학습된 것이다. 한국어 화자에서 다른 모델과 견줘 본다.
 - 개발 빌드(`build-dev.sh`)는 고정 신원이 없으면 임시 서명으로 만들고, 그 번들은 다시 빌드할 때마다 권한을 다시 묻는다. 신원을 만든 뒤에는 해당하지 않는다. 자체 서명 앱은 브라우저로 받으면 Gatekeeper가 막으므로, 배포 방식은 공개 준비 단계에서 정한다(설계 문서 12.1의 7번).
-- 같은 이름의 앱이 3개로 보인다(2026-12-23 사용자 확인). Spotlight에 `/Applications/Kiroku.app`과 빌드 폴더의 디버그 번들, 릴리스 번들이 함께 잡혀 있다. 설치한 뒤 빌드 폴더의 번들을 치우거나 빌드 폴더를 색인에서 빼는 처리를 정한다.
+- 빌드만 하고 설치하지 않은 번들은 빌드 폴더에 남는다(`Kiroku.app` 또는 `Kiroku-dev.app`). 그동안은 Spotlight에 잡힌다. 설치하면 지워진다(`--keep` 제외).
+- 개발 번들(`Kiroku-dev.app`)도 창 제목은 `tauri.conf.json`의 `Kiroku` 그대로다(구분하려면 개발 빌드의 `--config`에 창 제목을 더하는 방법이 있다).
 
 ## 6. 문서
 
